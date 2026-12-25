@@ -9,6 +9,7 @@ namespace UniCore.Unity.Tests
         public int Flushes;
         public double LastNow;
         public bool Throw;
+        public Action OnTick;
 
         public bool IsDirty => false;
 
@@ -18,6 +19,7 @@ namespace UniCore.Unity.Tests
         {
             Ticks++;
             LastNow = now;
+            OnTick?.Invoke();
             if (Throw)
             {
                 throw new InvalidOperationException("tick");
