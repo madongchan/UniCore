@@ -14,6 +14,8 @@ namespace UniCore.Pooling
             public GameObject GameObject;
             public IPoolable[] Poolables;
             public int ActiveIndex = -1;
+            public bool IsTaking;
+            public bool IsReturnRequested;
         }
 
         private readonly T _prefab;
@@ -23,7 +25,11 @@ namespace UniCore.Pooling
         private readonly List<Item> _active = new List<Item>();
         private readonly List<Item> _inactive = new List<Item>();
         private bool _isDisposed;
+        private bool _isCreating;
+        private T _returnedWhileCreating;
+        private int _pruneAt = 16;
 
+        /// <summary>prewarmCount만큼 꺼 둔 채로 만듭니다. 쉬는 수가 maxInactiveCount를 넘으면 없앱니다.</summary>
         public PrefabPool(T prefab, Transform parent = null, int prewarmCount = 0, int maxInactiveCount = 100)
         {
             if (prefab == null)
@@ -47,6 +53,7 @@ namespace UniCore.Pooling
             for (int i = 0; i < prewarmCount; i++)
             {
                 Item item = Create();
+                item.IsReturnRequested = false;
                 item.GameObject.SetActive(false);
                 _inactive.Add(item);
             }
@@ -71,7 +78,7 @@ namespace UniCore.Pooling
                 {
                     if (_inactive[i].Instance == null)
                     {
-                        _items.Remove(_inactive[i].Instance);
+                        Drop(_inactive[i]);
                         _inactive.RemoveAt(i);
                     }
                 }
@@ -80,7 +87,7 @@ namespace UniCore.Pooling
             }
         }
 
-        /// <summary>켜진 오브젝트를 꺼냅니다.</summary>
+        /// <summary>켜진 오브젝트를 꺼냅니다. OnEnable이나 OnTaken에서 바로 돌려주면 InvalidOperationException.</summary>
         public T Get()
         {
             if (_isDisposed)
@@ -95,7 +102,7 @@ namespace UniCore.Pooling
                 _inactive.RemoveAt(_inactive.Count - 1);
                 if (last.Instance == null)
                 {
-                    _items.Remove(last.Instance);
+                    Drop(last);
                 }
                 else
                 {
@@ -105,19 +112,40 @@ namespace UniCore.Pooling
 
             if (item == null)
             {
-                PruneActive();
+                // 만들 때마다 전부 훑지 않도록, 꺼낸 수가 두 배가 될 때만 정리합니다.
+                if (_active.Count >= _pruneAt)
+                {
+                    PruneActive();
+                    _pruneAt = Math.Max(16, _active.Count * 2);
+                }
+
                 item = Create();
             }
 
             item.ActiveIndex = _active.Count;
             _active.Add(item);
-            item.GameObject.SetActive(true);
-            for (int i = 0; i < item.Poolables.Length; i++)
+            item.IsTaking = true;
+            try
             {
-                if (IsAlive(item.Poolables[i]))
+                item.GameObject.SetActive(true);
+                for (int i = 0; i < item.Poolables.Length && !item.IsReturnRequested; i++)
                 {
-                    item.Poolables[i].OnTaken();
+                    if (IsAlive(item.Poolables[i]))
+                    {
+                        item.Poolables[i].OnTaken();
+                    }
                 }
+            }
+            finally
+            {
+                item.IsTaking = false;
+            }
+
+            if (item.IsReturnRequested)
+            {
+                item.IsReturnRequested = false;
+                Return(item.Instance);
+                throw new InvalidOperationException("꺼내는 중(OnEnable, OnTaken)에 돌려주었습니다. 다음 프레임에 돌려주세요.");
             }
 
             return item.Instance;
@@ -137,6 +165,13 @@ namespace UniCore.Pooling
             }
 
             bool isKnown = _items.TryGetValue(instance, out Item item);
+            if (!isKnown && _isCreating && instance != null)
+            {
+                // 만드는 중의 OnEnable이라 아직 등록 전입니다. 만든 뒤에 맞는지 확인합니다.
+                _returnedWhileCreating = instance;
+                return;
+            }
+
             if (instance == null)
             {
                 if (isKnown)
@@ -150,6 +185,18 @@ namespace UniCore.Pooling
             if (!isKnown || item.ActiveIndex < 0)
             {
                 throw new InvalidOperationException($"'{instance.name}'은(는) 이 풀에서 꺼낸 상태가 아닙니다.");
+            }
+
+            // 켜지는 중에는 끌 수 없어 Get이 마저 처리합니다.
+            if (item.IsTaking)
+            {
+                if (item.IsReturnRequested)
+                {
+                    throw new InvalidOperationException($"'{instance.name}'은(는) 이미 돌려주었습니다.");
+                }
+
+                item.IsReturnRequested = true;
+                return;
             }
 
             RemoveActive(item);
@@ -209,7 +256,20 @@ namespace UniCore.Pooling
                 throw new InvalidOperationException("풀의 프리팹이 없어졌습니다.");
             }
 
-            T instance = Object.Instantiate(_prefab, _parent != null ? _parent : null);
+            T instance;
+            T returned;
+            _isCreating = true;
+            try
+            {
+                instance = Object.Instantiate(_prefab, _parent != null ? _parent : null);
+            }
+            finally
+            {
+                _isCreating = false;
+                returned = _returnedWhileCreating;
+                _returnedWhileCreating = null;
+            }
+
             var item = new Item
             {
                 Instance = instance,
@@ -217,6 +277,17 @@ namespace UniCore.Pooling
                 Poolables = instance.GetComponents<IPoolable>()
             };
             _items.Add(instance, item);
+            if ((object)returned != null)
+            {
+                if (returned != instance)
+                {
+                    Drop(item);
+                    throw new InvalidOperationException($"'{returned.name}'은(는) 이 풀에서 꺼낸 상태가 아닙니다.");
+                }
+
+                item.IsReturnRequested = true;
+            }
+
             return item;
         }
 
@@ -230,7 +301,7 @@ namespace UniCore.Pooling
 
             if (item.Instance == null)
             {
-                _items.Remove(item.Instance);
+                Drop(item);
             }
             else if (_inactive.Count >= _maxInactiveCount)
             {
@@ -244,9 +315,16 @@ namespace UniCore.Pooling
             }
         }
 
-        private void Forget(Item item)
+        // T 컴포넌트만 없어졌으면 게임 오브젝트가 남으므로 함께 없앱니다.
+        private void Drop(Item item)
         {
             _items.Remove(item.Instance);
+            Destroy(item.GameObject);
+        }
+
+        private void Forget(Item item)
+        {
+            Drop(item);
             if (item.ActiveIndex >= 0)
             {
                 RemoveActive(item);

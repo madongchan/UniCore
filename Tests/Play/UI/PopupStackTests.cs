@@ -1,7 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.TestTools.Constraints;
+using Is = UnityEngine.TestTools.Constraints.Is;
 
 namespace UniCore.UI
 {
@@ -28,6 +32,7 @@ namespace UniCore.UI
             }
 
             _objects.Clear();
+            PopupProbe.WhenAwake = null;
         }
 
         private GameObject Create(string name)
@@ -268,6 +273,159 @@ namespace UniCore.UI
 
             Assert.IsNotNull(thrown);
             Assert.AreEqual(0, _stack.Count);
+        }
+
+        private PopupProbe NewPopupUnder(Transform parent)
+        {
+            PopupProbe popup = NewPopup();
+            popup.transform.SetParent(parent);
+            return popup;
+        }
+
+        private Transform NewPanel()
+        {
+            Transform panel = Create("Panel").transform;
+            panel.SetParent(_stack.transform);
+            return panel;
+        }
+
+        [Test]
+        public void ParentHidden_StaysOpen_BackIgnoredUntilShown()
+        {
+            Transform panel = NewPanel();
+            PopupProbe popup = NewPopupUnder(panel);
+            _stack.Open(popup);
+
+            panel.gameObject.SetActive(false);
+
+            Assert.IsTrue(popup.IsOpen);
+            Assert.AreEqual(1, _stack.Count);
+            Assert.AreEqual(0, popup.ClosedCount);
+            Assert.IsFalse(_stack.HandleBack());
+
+            panel.gameObject.SetActive(true);
+
+            Assert.IsTrue(popup.gameObject.activeInHierarchy);
+            Assert.IsTrue(_stack.HandleBack());
+            Assert.AreEqual(1, popup.ClosedCount);
+
+            _stack.Open(popup);
+            panel.gameObject.SetActive(false);
+            panel.gameObject.SetActive(true);
+            popup.Close();
+            Assert.AreEqual(0, _stack.Count);
+            Assert.IsFalse(popup.gameObject.activeSelf);
+        }
+
+        [Test]
+        public void ComponentDisabled_StaysOpen()
+        {
+            PopupProbe popup = NewPopup();
+            _stack.Open(popup);
+
+            popup.enabled = false;
+
+            Assert.IsTrue(popup.IsOpen);
+            Assert.AreEqual(1, _stack.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator DeactivatedUnderHiddenParent_LeavesStackNextFrame()
+        {
+            Transform panel = NewPanel();
+            PopupProbe popup = NewPopupUnder(panel);
+            _stack.Open(popup);
+            panel.gameObject.SetActive(false);
+
+            popup.gameObject.SetActive(false);
+            yield return null;
+
+            Assert.AreEqual(0, _stack.Count);
+            Assert.AreEqual(1, popup.ClosedCount);
+        }
+
+        [Test]
+        public void SubclassHidingOnDisable_DestroyedStillLeaves()
+        {
+            GameObject item = Create("Hiding");
+            item.SetActive(false);
+            HidingPopup popup = item.AddComponent<HidingPopup>();
+            _stack.Open(popup);
+
+            UnityEngine.Object.DestroyImmediate(item);
+
+            Assert.AreEqual(0, _stack.Count);
+        }
+
+        [Test]
+        public void Close_NotInStack_Deactivates()
+        {
+            PopupProbe popup = NewPopup();
+            popup.gameObject.SetActive(true);
+
+            popup.Close();
+
+            Assert.IsFalse(popup.gameObject.activeSelf);
+            Assert.AreEqual(0, popup.ClosedCount);
+        }
+
+        [Test]
+        public void CloseAll_HandlerReopensLowerPopup_ItStays()
+        {
+            PopupProbe a = NewPopup("A");
+            PopupProbe b = NewPopup("B");
+            _stack.Open(a);
+            _stack.Open(b);
+            b.WhenClosed = () =>
+            {
+                _stack.Close(a);
+                _stack.Open(a);
+            };
+
+            _stack.CloseAll();
+
+            Assert.AreSame(a, _stack.Top);
+            Assert.AreEqual(1, _stack.Count);
+            Assert.AreEqual(1, a.ClosedCount);
+        }
+
+        [Test]
+        public void Open_AwakeDeactivatesItself_SaysSo()
+        {
+            PopupProbe.WhenAwake = probe => probe.gameObject.SetActive(false);
+            PopupProbe popup = NewPopup();
+
+            var exception = Assert.Throws<InvalidOperationException>(() => _stack.Open(popup));
+
+            StringAssert.Contains("Awake", exception.Message);
+            Assert.AreEqual(0, _stack.Count);
+            _stack.Open(popup);
+            Assert.AreEqual(1, _stack.Count);
+        }
+
+        [Test]
+        public void Open_AwakeOpensOnAnotherStack_OnlyInThatStack()
+        {
+            PopupStack other = Create("Other").AddComponent<PopupStack>();
+            PopupProbe.WhenAwake = probe => other.Open(probe);
+            PopupProbe popup = NewPopup();
+
+            Assert.Throws<InvalidOperationException>(() => _stack.Open(popup));
+
+            Assert.AreEqual(0, _stack.Count);
+            Assert.AreEqual(1, other.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator LateUpdate_AllocatesNothing()
+        {
+            PopupProbe popup = NewPopup();
+            _stack.Open(popup);
+            yield return null;
+            TestDelegate frame = _stack.LateUpdate;
+            frame();
+
+            Assert.That(frame, Is.Not.AllocatingGCMemory());
         }
 
         [Test]

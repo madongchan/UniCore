@@ -9,6 +9,13 @@ namespace UniCore.UI
         public Action WhenOpened;
         public Action WhenClosed;
 
+        public static Action<PopupProbe> WhenAwake;
+
+        private void Awake()
+        {
+            WhenAwake?.Invoke(this);
+        }
+
         protected override void OnOpened()
         {
             OpenedCount++;

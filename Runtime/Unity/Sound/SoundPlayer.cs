@@ -29,6 +29,7 @@ namespace UniCore.Sound
         private readonly Music[] _music = new Music[2];
         private Voice[] _voices;
         private long _order;
+        private float _startFadeSeconds;
         private float _musicVolume = 1f;
         private float _effectVolume = 1f;
 
@@ -78,13 +79,18 @@ namespace UniCore.Sound
             }
         }
 
-        /// <summary>틀고 있는 배경음 이름. 없으면 null.</summary>
+        /// <summary>틀고 있거나, 꺼져 있는 동안이면 켜질 때 틀 배경음 이름. 없으면 null.</summary>
         public string CurrentMusic { get; private set; }
 
-        /// <summary>효과음을 냅니다. 자리가 없으면 가장 오래된 소리를 바꿉니다.</summary>
+        /// <summary>효과음을 냅니다. 자리가 없으면 가장 오래된 소리를 바꿉니다. 꺼져 있으면 아무 일도 없습니다.</summary>
         public void PlayEffect(string name)
         {
             SoundEntry entry = Find(name);
+            if (!isActiveAndEnabled)
+            {
+                return;
+            }
+
             CreateSources();
 
             int free = -1;
@@ -93,7 +99,7 @@ namespace UniCore.Sound
             int sameCount = 0;
             for (int i = 0; i < _voices.Length; i++)
             {
-                if (!_voices[i].Source.isPlaying)
+                if (!IsBusy(_voices[i]))
                 {
                     free = i;
                     continue;
@@ -126,7 +132,7 @@ namespace UniCore.Sound
             source.Play();
         }
 
-        /// <summary>배경음을 바꿉니다. 같은 곡이면 아무 일도 없고, 다르면 겹치며 넘어갑니다.</summary>
+        /// <summary>배경음을 바꿉니다. 같은 곡이면 아무 일도 없고, 다르면 겹치며 넘어갑니다. 꺼져 있으면 켜질 때 틉니다.</summary>
         public void PlayMusic(string name, float fadeSeconds = 0.5f)
         {
             CheckFade(fadeSeconds);
@@ -136,21 +142,14 @@ namespace UniCore.Sound
                 return;
             }
 
-            CreateSources();
-            int next = IndexFor(entry);
-            if (_music[next].Entry != entry || !_music[next].Source.isPlaying)
+            CurrentMusic = name;
+            if (!isActiveAndEnabled)
             {
-                _music[next].Entry = entry;
-                _music[next].Level = 0f;
-                _music[next].Source.Stop();
-                _music[next].Source.clip = entry.Clip;
-                _music[next].Source.volume = 0f;
-                _music[next].Source.Play();
+                _startFadeSeconds = fadeSeconds;
+                return;
             }
 
-            CurrentMusic = name;
-            Fade(next, 1f, fadeSeconds);
-            Fade(1 - next, 0f, fadeSeconds);
+            StartMusic(entry, fadeSeconds);
         }
 
         /// <summary>배경음을 서서히 끕니다.</summary>
@@ -162,20 +161,84 @@ namespace UniCore.Sound
             Fade(1, 0f, fadeSeconds);
         }
 
-        // 오브젝트를 끄면 AudioSource가 멈추므로, 다시 켜면 배경음을 이어서 틉니다.
         private void OnEnable()
         {
+            if (CurrentMusic != null)
+            {
+                StartMusic(Find(CurrentMusic), _startFadeSeconds);
+            }
+        }
+
+        // 컴포넌트만 꺼도 소리가 멈추게 합니다. 배경음은 이름을 기억했다가 켜질 때 처음부터 틉니다.
+        private void OnDisable()
+        {
+            _startFadeSeconds = 0f;
+            if (_voices == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                _voices[i].Entry = null;
+                if (_voices[i].Source != null)
+                {
+                    _voices[i].Source.Stop();
+                }
+            }
+
             for (int i = 0; i < _music.Length; i++)
             {
-                if (_music[i].Entry != null && _music[i].Source != null && !_music[i].Source.isPlaying)
+                _music[i].Level = 0f;
+                _music[i].Target = 0f;
+                StopIfSilent(i);
+            }
+        }
+
+        private void StartMusic(SoundEntry entry, float fadeSeconds)
+        {
+            CreateSources();
+            int next = IndexFor(entry);
+            if (_music[next].Entry != entry)
+            {
+                _music[next].Entry = entry;
+                _music[next].Level = 0f;
+                _music[next].Source.Stop();
+                _music[next].Source.clip = entry.Clip;
+                _music[next].Source.volume = 0f;
+                _music[next].Source.Play();
+            }
+
+            // 들리지 않던 곡을 먼저 끄고 새 곡을 올립니다.
+            Fade(1 - next, 0f, fadeSeconds);
+            Fade(next, 1f, fadeSeconds);
+        }
+
+        // AudioListener.pause 동안에는 isPlaying이 false라서, 멈추기 전까지 남아 있던 기록으로 판단합니다.
+        private static bool IsBusy(in Voice voice)
+        {
+            return AudioListener.pause ? voice.Entry != null : voice.Source.isPlaying;
+        }
+
+        private void ForgetFinishedVoices()
+        {
+            if (_voices == null || AudioListener.pause)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                if (_voices[i].Entry != null && !_voices[i].Source.isPlaying)
                 {
-                    _music[i].Source.Play();
+                    _voices[i].Entry = null;
                 }
             }
         }
 
         private void Update()
         {
+            ForgetFinishedVoices();
             Tick(Time.unscaledDeltaTime);
         }
 
@@ -227,10 +290,12 @@ namespace UniCore.Sound
             if (seconds > 0f)
             {
                 _music[index].Speed = Mathf.Abs(target - _music[index].Level) / seconds;
-                return;
+            }
+            else
+            {
+                _music[index].Level = target;
             }
 
-            _music[index].Level = target;
             Apply(index);
             StopIfSilent(index);
         }

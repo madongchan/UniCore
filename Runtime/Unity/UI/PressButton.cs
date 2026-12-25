@@ -6,13 +6,16 @@ using UnityEngine.UI;
 
 namespace UniCore.UI
 {
-    /// <summary>누르는 동안 작아지고, 연달아 누르는 것을 막는 버튼.</summary>
+    /// <summary>
+    /// 누르는 동안 작아지고, 연달아 누르는 것을 막는 버튼.
+    /// 다른 크기 애니메이션이 도는 중에 누르면 그때의 크기를 원래 크기로 보고 되돌립니다.
+    /// </summary>
     [AddComponentMenu("UniCore/UI/Press Button")]
     public class PressButton : Button
     {
-        [SerializeField] private float _pressedScale = 0.94f;
-        [SerializeField] private float _scaleSeconds = 0.08f;
-        [SerializeField] private float _repeatBlockSeconds = 0.3f;
+        [SerializeField, Min(0f)] private float _pressedScale = 0.94f;
+        [SerializeField, Min(0f)] private float _scaleSeconds = 0.08f;
+        [SerializeField, Min(0f)] private float _repeatBlockSeconds = 0.3f;
 
         private double _acceptedTime = double.NegativeInfinity;
         private Vector3 _originalScale;
@@ -40,6 +43,7 @@ namespace UniCore.UI
             set => _repeatBlockSeconds = NotNegative(value);
         }
 
+        /// <inheritdoc/>
         public override void OnPointerClick(PointerEventData eventData)
         {
             if (eventData.button == PointerEventData.InputButton.Left && TryAccept())
@@ -48,6 +52,7 @@ namespace UniCore.UI
             }
         }
 
+        /// <inheritdoc/>
         public override void OnSubmit(BaseEventData eventData)
         {
             if (TryAccept())
@@ -56,6 +61,7 @@ namespace UniCore.UI
             }
         }
 
+        /// <inheritdoc/>
         public override void OnPointerDown(PointerEventData eventData)
         {
             base.OnPointerDown(eventData);
@@ -74,6 +80,7 @@ namespace UniCore.UI
             ScaleTo(_originalScale * _pressedScale, false);
         }
 
+        /// <inheritdoc/>
         public override void OnPointerUp(PointerEventData eventData)
         {
             base.OnPointerUp(eventData);
@@ -83,6 +90,7 @@ namespace UniCore.UI
             }
         }
 
+        /// <inheritdoc/>
         public override void OnPointerExit(PointerEventData eventData)
         {
             base.OnPointerExit(eventData);

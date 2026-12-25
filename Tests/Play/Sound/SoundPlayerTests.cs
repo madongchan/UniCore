@@ -1,8 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.TestTools.Constraints;
 using Is = UnityEngine.TestTools.Constraints.Is;
 
@@ -37,6 +39,7 @@ namespace UniCore.Sound
         [TearDown]
         public void TearDown()
         {
+            AudioListener.pause = false;
             UnityEngine.Object.DestroyImmediate(_player.gameObject);
             UnityEngine.Object.DestroyImmediate(_settings);
             foreach (AudioClip clip in _clips)
@@ -180,6 +183,108 @@ namespace UniCore.Sound
             CollectionAssert.AreEqual(new[] { "a", "c" }, Playing(true));
             Assert.AreEqual(0.75f, Source("a").volume, 0.001f);
             Assert.AreEqual(0f, Source("c").volume, 0.001f);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SilentMusicFadingOut_StopsAtOnce(bool stop)
+        {
+            _player.PlayMusic("a", 1f);
+
+            if (stop)
+            {
+                _player.StopMusic(1f);
+                CollectionAssert.IsEmpty(Playing(true));
+            }
+            else
+            {
+                _player.PlayMusic("b", 1f);
+                CollectionAssert.AreEqual(new[] { "b" }, Playing(true));
+            }
+        }
+
+        [Test]
+        public void Disabled_RemembersMusicOnly_NoWarnings()
+        {
+            var logs = new List<string>();
+            Application.LogCallback collect = (message, trace, type) => logs.Add(message);
+            _player.PlayMusic("a", 0f);
+            _player.gameObject.SetActive(false);
+            Application.logMessageReceived += collect;
+            try
+            {
+                _player.PlayEffect("b");
+                _player.PlayMusic("c", 0f);
+                _player.StopMusic(0f);
+                _player.PlayMusic("d", 0f);
+                Assert.AreEqual("d", _player.CurrentMusic);
+                _player.gameObject.SetActive(true);
+            }
+            finally
+            {
+                Application.logMessageReceived -= collect;
+            }
+
+            CollectionAssert.IsEmpty(logs);
+            CollectionAssert.AreEqual(new[] { "d" }, Playing(true));
+            CollectionAssert.IsEmpty(Playing(false));
+        }
+
+        [Test]
+        public void Disabled_StopMusic_StaysSilentOnEnable()
+        {
+            _player.PlayMusic("a", 0f);
+            _player.enabled = false;
+            CollectionAssert.IsEmpty(Playing(true));
+
+            _player.StopMusic();
+            _player.enabled = true;
+
+            CollectionAssert.IsEmpty(Playing(true));
+        }
+
+        private string[] EffectClips()
+        {
+            return _player.GetComponents<AudioSource>()
+                .Where(source => !source.loop && source.clip != null)
+                .Select(source => source.clip.name)
+                .OrderBy(name => name)
+                .ToArray();
+        }
+
+        private IEnumerator PlayOverFrames(params string[] names)
+        {
+            foreach (string name in names)
+            {
+                _player.PlayEffect(name);
+                yield return null;
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ListenerPaused_StealsOldestAndKeepsLimit()
+        {
+            AudioListener.pause = true;
+
+            yield return PlayOverFrames("a", "limited", "limited", "limited");
+            CollectionAssert.AreEqual(new[] { "a", "limited", "limited" }, EffectClips());
+            yield return PlayOverFrames("d", "c");
+
+            CollectionAssert.AreEqual(new[] { "c", "d", "limited" }, EffectClips());
+        }
+
+        [UnityTest]
+        public IEnumerator ListenerPaused_FinishedVoiceIsFree()
+        {
+            yield return PlayOverFrames("a", "b");
+            _player.GetComponents<AudioSource>().Single(source => source.clip != null && source.clip.name == "b").Stop();
+            yield return null;
+            AudioListener.pause = true;
+
+            yield return PlayOverFrames("c", "d");
+
+            CollectionAssert.AreEqual(new[] { "a", "c", "d" }, EffectClips());
         }
 
         [Test]

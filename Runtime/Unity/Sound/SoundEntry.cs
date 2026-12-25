@@ -7,9 +7,13 @@ namespace UniCore.Sound
     [Serializable]
     public sealed class SoundEntry
     {
+        /// <summary>재생할 때 부르는 이름.</summary>
         public string Name;
+
+        /// <summary>재생할 소리.</summary>
         public AudioClip Clip;
 
+        /// <summary>이 소리의 음량 (0~1). 효과음, 배경음 음량과 곱합니다.</summary>
         [Range(0f, 1f)]
         public float Volume = 1f;
 

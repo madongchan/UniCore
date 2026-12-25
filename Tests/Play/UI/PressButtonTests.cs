@@ -46,6 +46,19 @@ namespace UniCore.UI
             Assert.Throws<ArgumentOutOfRangeException>(() => _button.RepeatBlockSeconds = -1f);
         }
 
+        [TestCase("_pressedScale")]
+        [TestCase("_scaleSeconds")]
+        [TestCase("_repeatBlockSeconds")]
+        public void SerializedValue_HasMinimumZero(string name)
+        {
+            var field = typeof(PressButton).GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+            var min = (MinAttribute)Attribute.GetCustomAttribute(field, typeof(MinAttribute));
+
+            Assert.IsNotNull(min);
+            Assert.AreEqual(0f, min.min);
+        }
+
         [UnityTest]
         public IEnumerator Click_InsideBlockTime_IgnoredByUnscaledTime()
         {
