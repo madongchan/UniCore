@@ -9,9 +9,13 @@ namespace UniCore.Sprites
     [Serializable]
     public sealed class SpriteClip
     {
+        [Tooltip("Play에서 부르는 이름.")]
         [SerializeField] private string _name;
+        [Tooltip("보여 줄 순서대로 놓은 스프라이트.")]
         [SerializeField] private Sprite[] _frames;
+        [Tooltip("초당 프레임 수. 0보다 커야 재생됩니다.")]
         [SerializeField] private float _framesPerSecond;
+        [Tooltip("끝나면 처음부터 다시 보여 줍니다.")]
         [SerializeField] private bool _isLooping;
 
         /// <summary>코드에서 동작을 만듭니다. 프레임과 초당 프레임 수는 Play할 때 검사합니다.</summary>
