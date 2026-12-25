@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace UniCore.Sprites
+{
+    /// <summary>
+    /// 이름으로 찾는 SpriteClip 묶음입니다.
+    /// </summary>
+    [CreateAssetMenu(menuName = "UniCore/SpriteClipSet")]
+    public sealed class SpriteClipSet : ScriptableObject
+    {
+        [SerializeField] private SpriteClip[] _clips = new SpriteClip[0];
+
+        /// <summary>코드에서 묶음을 만듭니다. 목록은 복사합니다. 다 쓴 묶음은 만든 쪽에서 Destroy하세요.</summary>
+        public static SpriteClipSet Create(IReadOnlyList<SpriteClip> clips)
+        {
+            if (clips == null)
+            {
+                throw new ArgumentNullException(nameof(clips));
+            }
+
+            var copy = new SpriteClip[clips.Count];
+            var names = new HashSet<string>();
+            for (int i = 0; i < copy.Length; i++)
+            {
+                SpriteClip clip = clips[i];
+                if (clip == null || string.IsNullOrEmpty(clip.Name))
+                {
+                    throw new ArgumentException($"Clip {i} is null or has no name.", nameof(clips));
+                }
+
+                if (!names.Add(clip.Name))
+                {
+                    throw new ArgumentException($"Clip name '{clip.Name}' is used twice.", nameof(clips));
+                }
+
+                copy[i] = clip;
+            }
+
+            SpriteClipSet set = CreateInstance<SpriteClipSet>();
+            set._clips = copy;
+            return set;
+        }
+
+        /// <summary>이름이 같은 첫 동작을 돌려줍니다. 없으면 KeyNotFoundException이 납니다.</summary>
+        public SpriteClip Find(string name)
+        {
+            if (name == null)
+            {
+                throw new ArgumentNullException(nameof(name));
+            }
+
+            for (int i = 0; i < _clips.Length; i++)
+            {
+                if (_clips[i] != null && _clips[i].Name == name)
+                {
+                    return _clips[i];
+                }
+            }
+
+            throw new KeyNotFoundException($"No clip '{name}' in SpriteClipSet '{this.name}'.");
+        }
+
+    }
+}
