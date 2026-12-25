@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using System.Threading;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -58,6 +59,113 @@ namespace UniCore.Ads
             yield return null;
 
             CollectionAssert.AreEqual(new[] { AdOutcome.Closed }, _outcomes);
+        }
+
+        private static void OnWorker(Action notify)
+        {
+            var thread = new Thread(() => notify());
+            thread.Start();
+            thread.Join();
+        }
+
+        [UnityTest]
+        public IEnumerator NotifyFromWorker_AppliedOnMainThread()
+        {
+            int mainThread = Thread.CurrentThread.ManagedThreadId;
+            int calledOn = 0;
+            _ad.TryShow(outcome =>
+            {
+                calledOn = Thread.CurrentThread.ManagedThreadId;
+                _outcomes.Add(outcome);
+            });
+
+            OnWorker(() =>
+            {
+                _ad.Earn();
+                _ad.Close();
+            });
+            CollectionAssert.IsEmpty(_outcomes);
+            yield return null;
+
+            CollectionAssert.AreEqual(new[] { AdOutcome.Rewarded }, _outcomes);
+            Assert.AreEqual(mainThread, calledOn);
+        }
+
+        [UnityTest]
+        public IEnumerator WorkerRewardDuringLongFrameAfterClose_Rewarded()
+        {
+            _ad.TryShow(_outcomes.Add);
+            _ad.Close();
+            yield return null;
+
+            Thread.Sleep(1300);
+            OnWorker(() =>
+            {
+                _ad.Earn();
+                _ad.Close();
+            });
+            yield return null;
+            yield return null;
+
+            CollectionAssert.AreEqual(new[] { AdOutcome.Rewarded }, _outcomes);
+        }
+
+        [Test]
+        public void MainThreadCall_AppliesQueuedOnesFirst()
+        {
+            _ad.TryShow(_outcomes.Add);
+
+            OnWorker(_ad.Earn);
+            _ad.Fail();
+
+            CollectionAssert.AreEqual(new[] { AdOutcome.Rewarded }, _outcomes);
+        }
+
+        [Test]
+        public void DestroyedWithQueuedReward_Rewarded()
+        {
+            _ad.TryShow(_outcomes.Add);
+            OnWorker(_ad.Earn);
+
+            UnityEngine.Object.DestroyImmediate(_ad.gameObject);
+
+            CollectionAssert.AreEqual(new[] { AdOutcome.Rewarded }, _outcomes);
+        }
+
+        [UnityTest]
+        public IEnumerator ShownAgainBeforeQueueEmptied_OldCallsIgnored()
+        {
+            _ad.TryShow(first =>
+            {
+                _outcomes.Add(first);
+                _ad.TryShow(_outcomes.Add);
+            });
+
+            OnWorker(() =>
+            {
+                _ad.Fail();
+                _ad.Earn();
+                _ad.Close();
+            });
+            yield return null;
+
+            CollectionAssert.AreEqual(new[] { AdOutcome.Failed }, _outcomes);
+            Assert.IsTrue(_ad.IsShowing);
+        }
+
+        [Test]
+        public void ShowAdThrowsAfterQueuedReward_Rewarded()
+        {
+            _ad.WhenShown = () =>
+            {
+                OnWorker(_ad.Earn);
+                throw new InvalidOperationException("sdk");
+            };
+            LogAssert.Expect(LogType.Exception, new Regex("sdk"));
+
+            _ad.TryShow(_outcomes.Add);
+
+            CollectionAssert.AreEqual(new[] { AdOutcome.Rewarded }, _outcomes);
         }
 
         [Test]
