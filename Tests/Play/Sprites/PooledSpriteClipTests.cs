@@ -94,6 +94,26 @@ namespace UniCore.Sprites
         }
 
         [UnityTest]
+        public IEnumerator ClipSetSwappedWhenTaken_StartClipPlays([Values] bool isReused)
+        {
+            var other = SpriteClipSet.Create(new[] { new SpriteClip("boom", new[] { _frames[1] }, 1f, false) });
+            SpriteClipPlayer effect = _pool.Get();
+            if (isReused)
+            {
+                yield return null;
+                _pool.Return(effect);
+                _pool.Get();
+            }
+
+            effect.ClipSet = other;
+            yield return null;
+
+            Assert.AreEqual("boom", effect.Current);
+            Assert.AreSame(_frames[1], Shown(effect));
+            Object.DestroyImmediate(other);
+        }
+
+        [UnityTest]
         public IEnumerator SwitchedOffAndOnMidPlay_Continues()
         {
             SpriteClipPlayer effect = _pool.Get();

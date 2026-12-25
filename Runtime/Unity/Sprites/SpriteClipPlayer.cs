@@ -25,6 +25,7 @@ namespace UniCore.Sprites
         private int _frame;
         private bool _isPlaying;
         private bool _isRestartNeeded;
+        private bool _isStartPending;
 
         /// <summary>재생할 동작 묶음입니다. 다른 묶음으로 바꾸면 Finished 없이 멈추고 Current를 비웁니다.</summary>
         public SpriteClipSet ClipSet
@@ -159,21 +160,34 @@ namespace UniCore.Sprites
         {
             if (_isRestartNeeded && !string.IsNullOrEmpty(_startClip))
             {
+                // 처음 생길 때의 Start처럼, OnTaken에서 ClipSet을 바꾸면 첫 Update에서 새 묶음으로 틉니다.
+                _isStartPending = true;
                 Play(_startClip);
             }
         }
 
         internal void Start()
         {
-            if (Current == null && !string.IsNullOrEmpty(_startClip))
-            {
-                Play(_startClip);
-            }
+            PlayStartClipIfIdle();
         }
 
         internal void Update()
         {
+            if (_isStartPending)
+            {
+                _isStartPending = false;
+                PlayStartClipIfIdle();
+            }
+
             Tick(SelectDelta(Time.deltaTime, Time.unscaledDeltaTime));
+        }
+
+        private void PlayStartClipIfIdle()
+        {
+            if (Current == null && !string.IsNullOrEmpty(_startClip))
+            {
+                Play(_startClip);
+            }
         }
 
         internal float SelectDelta(float deltaTime, float unscaledDeltaTime)
