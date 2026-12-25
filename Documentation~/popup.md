@@ -46,8 +46,86 @@ public class Menu : MonoBehaviour
 
 `Popup`의 **First Selected**에 팝업 안의 버튼을 넣으면, 열 때 그 버튼을 선택하고 닫을 때 열기 전의 선택으로 돌아갑니다. 겹쳐 연 팝업은 어느 것을 먼저 닫거나 다시 맨 위로 올려도 되돌아갈 곳이 이어지고, 선택이 남은 맨 위 팝업 뒤에 남지 않습니다. 게임이 선택을 팝업 밖으로 옮긴 뒤에 닫으면 그대로 둡니다. 비워 두면 선택을 건드리지 않으므로, 뒤에 있는 버튼이 선택된 채 남아 Submit으로 눌릴 수 있습니다. 뒤의 화면으로 방향키 이동이 되지 않게 하려면 버튼의 Navigation을 직접 정합니다.
 
-닫는 애니메이션을 게임에서 넣어 `Close`를 늦게 부르면, 그동안 `HandleBack`은 그 팝업을 다시 닫으려 합니다. 애니메이션 중의 뒤로 가기는 게임에서 무시하세요.
+## 닫기 애니메이션
+
+`PlayCloseAsync`를 재정의하면 애니메이션이 끝난 뒤에 팝업이 꺼집니다. 그동안 팝업은 스택에 남고 `IsClosing`이 true입니다. `Closed`와 선택 되돌리기는 다 닫힌 뒤입니다.
+
+```csharp
+using System.Threading;
+using UniCore.UI;
+using UnityEngine;
+
+[RequireComponent(typeof(CanvasGroup))]
+public class FadePopup : Popup
+{
+    protected override void OnOpened()
+    {
+        var group = GetComponent<CanvasGroup>();
+        group.alpha = 1f;
+        group.interactable = true;
+    }
+
+    protected override async Awaitable PlayCloseAsync(CancellationToken cancel)
+    {
+        var group = GetComponent<CanvasGroup>();
+        group.interactable = false; // 닫히는 동안 다시 눌리지 않게 합니다.
+        while (group.alpha > 0f)
+        {
+            group.alpha -= Time.unscaledDeltaTime / 0.2f;
+            await Awaitable.NextFrameAsync(cancel);
+        }
+    }
+}
+```
+
+| 애니메이션 중에 | 일어나는 일 |
+|---|---|
+| 뒤로 가기 | `HandleBack`은 true. 아래 팝업도 닫지 않습니다 |
+| `Close`, `CloseTop`, `CloseAll`을 다시 부름 | 그 팝업은 그대로 끝까지 닫힙니다. `CloseAll`은 나머지를 닫습니다 |
+| 같은 팝업을 다시 `Open` | 바로 마저 닫고(`Closed`) 새로 엽니다. `cancel`이 취소됩니다 |
+| 씬 전환, 끄기, 없애기 | 바로 스택에서 빠지고 `cancel`이 취소됩니다 |
+| 애니메이션이 예외를 던짐 | 로그를 남기고 닫습니다 |
+
+- 애니메이션이 끝나지 않으면 닫히지 않습니다. 시간이 멈춘 동안 여는 팝업은 `Time.unscaledDeltaTime`을 쓰세요.
+- 다시 열 때 모습을 되돌리는 일은 `OnOpened`에서 합니다.
+- `cancel`을 기다림에 넘기지 않으면 늦게 깨어난 코드가 다시 연 팝업을 건드릴 수 있습니다.
+
+## 확인과 취소 결과
+
+확인 버튼에 `Popup.Confirm`, 취소 버튼에 `Popup.Close`를 연결하고 `OpenForResultAsync`로 엽니다.
+
+```csharp
+using UniCore.UI;
+using UnityEngine;
+
+public class SaveMenu : MonoBehaviour
+{
+    [SerializeField] private PopupStack _stack;
+    [SerializeField] private Popup _confirmDelete;
+
+    public async void AskDelete()
+    {
+        bool isConfirmed = await _stack.OpenForResultAsync(_confirmDelete);
+        if (this == null || !isConfirmed)
+        {
+            return;
+        }
+
+        Debug.Log("지웁니다.");
+    }
+}
+```
+
+- `Confirm`만 true입니다. `Close`, 뒤로 가기, `CloseAll`, 끄기, 없애기, 스택이 없어짐은 모두 false입니다. `Confirm` 뒤 애니메이션 중에 없어지면 이미 눌렀으므로 true입니다.
+- 씬이 바뀌어 없어질 때도 답합니다. 기다린 뒤에는 `this != null`처럼 남아 있는지 확인하고, 없어지는 중에는 새 팝업을 열지 마세요.
+- 한 팝업의 결과는 한 곳만 기다립니다. 두 번째는 `InvalidOperationException`입니다.
+- 고른 항목 같은 더 많은 값은 팝업의 필드에 담고 기다린 뒤에 읽습니다.
+
+## 예외와 없어짐
+
+- `OnOpened`, `OnClosed`, `Opened`, `Closed` 처리기가 던진 예외는 로그로 남기고, 다른 처리기와 팝업 처리는 이어집니다.
+- `PopupStack`이 없어지면 열린 팝업은 모두 `Closed`를 받고 스택에서 빠집니다. 따로 살아남은 팝업은 켜진 채 남으므로 다른 스택에 열거나 `Close()`로 끄세요.
 
 ## 함께 보기
 
-[누름 버튼](press-button.md) · [안전 영역](safe-area.md)
+[입력 막기](input-blocker.md) · [화면 전환](screen-transition.md) · [누름 버튼](press-button.md) · [안전 영역](safe-area.md)

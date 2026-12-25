@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -17,11 +18,18 @@ namespace UniCore.UI
         internal PopupStack Stack;
         internal bool IsLeaving;
         internal int OpenId;
+        internal CancellationTokenSource Closing;
+
+        private AwaitableCompletionSource<bool> _result;
+        private bool _isConfirmed;
 
         private GameObject _previousSelected;
 
         /// <summary>스택에 열려 있는지. 부모가 숨겨져 안 보여도 true입니다.</summary>
         public bool IsOpen => Stack != null;
+
+        /// <summary>닫기 애니메이션 중인지. 끝날 때까지 IsOpen도 true입니다.</summary>
+        public bool IsClosing => Closing != null;
 
         /// <summary>뒤로 가기로 닫을 수 있는지.</summary>
         public bool CanCloseByBack => _canCloseByBack;
@@ -55,6 +63,30 @@ namespace UniCore.UI
             }
         }
 
+        /// <summary>
+        /// 확인으로 닫습니다. PopupStack.OpenForResultAsync가 true를 받습니다.
+        /// Close, 뒤로 가기, CloseAll, 끄기와 없애기는 false입니다.
+        /// </summary>
+        public void Confirm()
+        {
+            if (Stack != null && !IsClosing)
+            {
+                _isConfirmed = true;
+            }
+
+            Close();
+        }
+
+        /// <summary>
+        /// 닫기 애니메이션을 재생합니다. 끝날 때까지 팝업은 켜진 채 스택에 남습니다. null이면 바로 닫습니다.
+        /// cancel은 애니메이션을 기다리지 않고 닫힐 때 취소됩니다. 예외를 던지면 로그를 남기고 닫습니다.
+        /// 시간이 멈춰도 닫히게 Time.unscaledDeltaTime을 쓰세요.
+        /// </summary>
+        protected virtual Awaitable PlayCloseAsync(CancellationToken cancel)
+        {
+            return null;
+        }
+
         /// <summary>재정의하면 base.OnDisable()을 꼭 부르세요.</summary>
         protected virtual void OnDisable()
         {
@@ -68,10 +100,38 @@ namespace UniCore.UI
         // 하위 클래스가 OnDisable을 덮어도 없어진 팝업이 스택에 남지 않게 합니다.
         private void OnDestroy()
         {
-            if (Stack != null)
+            // 먼저 없어진 스택에 남은 팝업도 기다리는 쪽에 알려야 해서 Unity의 null 비교를 쓰지 않습니다.
+            if (!(Stack is null))
             {
                 Stack.Release(this);
             }
+        }
+
+        internal Awaitable StartCloseAnimation(CancellationToken cancel)
+        {
+            Awaitable animation = null;
+            Listeners.Call(() => animation = PlayCloseAsync(cancel), this);
+            return animation;
+        }
+
+        internal void StopClosing()
+        {
+            CancellationTokenSource closing = Closing;
+            Closing = null;
+            if (closing != null)
+            {
+                Listeners.Call(closing.Cancel, this);
+            }
+        }
+
+        internal void Await(AwaitableCompletionSource<bool> result)
+        {
+            if (_result != null)
+            {
+                throw new InvalidOperationException($"'{name}'의 결과는 이미 다른 곳에서 기다리고 있습니다.");
+            }
+
+            _result = result;
         }
 
         // 선택 규칙: 맨 위에 놓일 때 직전 선택을 기억합니다. 스택에서 자리를 뜰 때는
@@ -146,14 +206,22 @@ namespace UniCore.UI
 
         internal void RaiseOpened()
         {
-            OnOpened();
-            Opened?.Invoke(this);
+            Listeners.Call(OnOpened, this);
+            Listeners.Raise(Opened, this);
         }
 
-        internal void RaiseClosed()
+        // 알림 처리기가 다시 열 수 있으므로 답할 것을 먼저 떼어 둡니다.
+        internal void RaiseClosed(Action<Popup> stackListeners)
         {
-            OnClosed();
-            Closed?.Invoke(this);
+            AwaitableCompletionSource<bool> result = _result;
+            bool isConfirmed = _isConfirmed;
+            _result = null;
+            _isConfirmed = false;
+
+            Listeners.Call(OnClosed, this);
+            Listeners.Raise(Closed, this);
+            Listeners.Raise(stackListeners, this);
+            result?.SetResult(isConfirmed);
         }
     }
 }
