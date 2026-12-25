@@ -60,6 +60,7 @@ namespace UniCore.Ads
 
             settlement.OnClosed(0);
             settlement.Tick(double.MaxValue);
+            settlement.Tick(double.MaxValue);
             return true;
         }
     }

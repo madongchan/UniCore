@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 
 namespace UniCore.Ads
 {
@@ -13,14 +15,15 @@ namespace UniCore.Ads
 
         private bool _rewardEarned;
         private bool _closed;
+        private bool _isDeadlinePassed;
         private double _closeDeadline;
 
         /// <summary>정해진 결과. 정해지기 전에는 Pending입니다.</summary>
         public AdOutcome Outcome { get; private set; }
 
         /// <summary>
-        /// 결과가 확정될 때 한 번만 불립니다. 처리기가 예외를 던지면 뒤에 붙인 처리기는 불리지 않고 다시 불리지도 않으니,
-        /// 처리기를 하나만 두거나 그 안에서 보상 지급을 가장 먼저 하세요.
+        /// 결과가 확정될 때 한 번만 불립니다. 처리기 하나가 예외를 던져도 나머지는 모두 불리고,
+        /// 그 뒤에 예외를 다시 던집니다. 둘 이상이면 AggregateException으로 묶습니다. 던진 처리기가 다시 불리지는 않습니다.
         /// </summary>
         public event Action<AdOutcome> Settled;
 
@@ -55,13 +58,24 @@ namespace UniCore.Ads
             Settle(_rewardEarned ? AdOutcome.Rewarded : AdOutcome.Failed);
         }
 
-        /// <summary>닫힌 뒤의 대기 시간을 잽니다. OnClosed와 같은 시계의 시간을 넘기세요.</summary>
+        /// <summary>
+        /// 닫힌 뒤의 대기 시간을 잽니다. 매 프레임 부르고, OnClosed와 같은 시계의 시간을 넘기세요.
+        /// 대기 시간이 지난 것을 두 번 확인해야 Closed로 확정합니다.
+        /// </summary>
         public void Tick(double now)
         {
-            if (_closed && now >= _closeDeadline)
+            if (!_closed || now < _closeDeadline)
+            {
+                return;
+            }
+
+            // 긴 프레임 직후에는 보상 알림이 아직 전달 전일 수 있어 한 번 더 기다립니다.
+            if (_isDeadlinePassed)
             {
                 Settle(AdOutcome.Closed);
             }
+
+            _isDeadlinePassed = true;
         }
 
         private void Settle(AdOutcome outcome)
@@ -73,7 +87,42 @@ namespace UniCore.Ads
 
             // 처리기가 예외를 던지거나 안에서 다시 알림이 와도 두 번 확정되지 않게 먼저 기록합니다.
             Outcome = outcome;
-            Settled?.Invoke(outcome);
+            Notify(outcome);
+        }
+
+        // 일시정지를 푸는 처리기가 앞의 예외 때문에 빠지지 않도록 하나씩 부릅니다.
+        private void Notify(AdOutcome outcome)
+        {
+            if (Settled == null)
+            {
+                return;
+            }
+
+            List<Exception> failures = null;
+            foreach (Action<AdOutcome> listener in Settled.GetInvocationList())
+            {
+                try
+                {
+                    listener(outcome);
+                }
+                catch (Exception exception)
+                {
+                    failures ??= new List<Exception>();
+                    failures.Add(exception);
+                }
+            }
+
+            if (failures == null)
+            {
+                return;
+            }
+
+            if (failures.Count == 1)
+            {
+                ExceptionDispatchInfo.Capture(failures[0]).Throw();
+            }
+
+            throw new AggregateException("광고 결과 처리기 여러 개가 예외를 던졌습니다.", failures);
         }
     }
 }
