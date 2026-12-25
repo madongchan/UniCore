@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -26,6 +28,69 @@ namespace UniCore.Pooling
             PoolableProbe.WhenAnyEnabled = null;
             _pool.Dispose();
             UnityEngine.Object.DestroyImmediate(_prefab.gameObject);
+        }
+
+        [Test]
+        public void GetAtPose_AppliedBeforeSwitchedOn_NewAndReused()
+        {
+            var position = new Vector3(3f, 4f, 5f);
+            Quaternion rotation = Quaternion.Euler(0f, 90f, 0f);
+            var seen = new List<Vector3>();
+            PoolableProbe.WhenAnyEnabled = probe => seen.Add(probe.transform.position);
+
+            PoolableProbe item = _pool.Get(position, rotation);
+            Assert.That(Quaternion.Angle(item.transform.rotation, rotation), NUnit.Framework.Is.LessThan(0.1f));
+            _pool.Return(item);
+            Assert.AreSame(item, _pool.Get(-position, Quaternion.identity));
+
+            CollectionAssert.AreEqual(new[] { position, -position }, seen);
+            Assert.That(Quaternion.Angle(item.transform.rotation, Quaternion.identity), NUnit.Framework.Is.LessThan(0.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator OnTakenThrows_ObjectDestroyedAndPoolUsable()
+        {
+            PoolableProbe first = _pool.Get();
+            _pool.Return(first);
+            first.WhenTaken = () => throw new InvalidOperationException("taken");
+
+            Assert.Throws<InvalidOperationException>(() => _pool.Get());
+
+            Assert.AreEqual(0, _pool.ActiveCount);
+            Assert.AreEqual(0, _pool.InactiveCount);
+            yield return null;
+            Assert.IsTrue(first == null);
+            Assert.AreEqual(1, _pool.Get().Taken);
+        }
+
+        [Test]
+        public void OnReturnedThrows_OthersStillCalledAndObjectKept()
+        {
+            _prefab.gameObject.AddComponent<PoolableProbe>();
+            PoolableProbe item = _pool.Get();
+            PoolableProbe[] probes = item.GetComponents<PoolableProbe>();
+            probes[0].WhenReturned = () => throw new InvalidOperationException("returned");
+            LogAssert.Expect(LogType.Exception, new Regex("returned"));
+
+            _pool.Return(item);
+
+            Assert.AreEqual(1, probes[1].Returned);
+            Assert.AreEqual(1, _pool.InactiveCount);
+        }
+
+        [Test]
+        public void Prewarm_AddsInactiveUpToMax()
+        {
+            using (var pool = new PrefabPool<PoolableProbe>(_prefab, null, 0, 5))
+            {
+                pool.Prewarm(2);
+                Assert.AreEqual(2, pool.InactiveCount);
+
+                pool.Prewarm(10);
+                Assert.AreEqual(5, pool.InactiveCount);
+                Assert.AreEqual(0, pool.ActiveCount);
+                Assert.Throws<ArgumentOutOfRangeException>(() => pool.Prewarm(-1));
+            }
         }
 
         [Test]
