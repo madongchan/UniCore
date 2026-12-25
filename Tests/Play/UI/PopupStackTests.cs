@@ -545,5 +545,98 @@ namespace UniCore.UI
             a.Close();
             Assert.AreSame(menu, events.currentSelectedGameObject);
         }
+
+        private EventSystem OpenTwo(out GameObject menu, out PopupProbe a, out GameObject firstA, out PopupProbe b, out GameObject firstB)
+        {
+            EventSystem events = NewEventSystem();
+            menu = Create("Menu");
+            events.SetSelectedGameObject(menu);
+            a = NewPopupWithFirst("A", out firstA);
+            b = NewPopupWithFirst("B", out firstB);
+            _stack.Open(a);
+            _stack.Open(b);
+            return events;
+        }
+
+        [Test]
+        public void FirstSelected_LowerClosedFirst_ChainReachesMenu()
+        {
+            EventSystem events = OpenTwo(out GameObject menu, out PopupProbe a, out _, out PopupProbe b, out GameObject firstB);
+
+            a.Close();
+            Assert.AreSame(firstB, events.currentSelectedGameObject);
+            b.Close();
+
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void FirstSelected_RaisedThenClosed_ReturnsToPopupBelow()
+        {
+            EventSystem events = OpenTwo(out GameObject menu, out PopupProbe a, out GameObject firstA, out PopupProbe b, out GameObject firstB);
+            GameObject secondB = Create("BSecond");
+            secondB.transform.SetParent(b.transform);
+            events.SetSelectedGameObject(secondB);
+
+            _stack.Open(a);
+            Assert.AreSame(firstA, events.currentSelectedGameObject);
+            a.Close();
+            Assert.AreSame(secondB, events.currentSelectedGameObject);
+            b.Close();
+
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void FirstSelected_LowerClosedWithNothingSelected_SelectsTop()
+        {
+            EventSystem events = OpenTwo(out _, out PopupProbe a, out _, out _, out GameObject firstB);
+            events.SetSelectedGameObject(null);
+
+            a.Close();
+
+            Assert.AreSame(firstB, events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void FirstSelected_LowerWithoutFirst_DoesNotBreakChain()
+        {
+            EventSystem events = NewEventSystem();
+            GameObject menu = Create("Menu");
+            events.SetSelectedGameObject(menu);
+            PopupProbe a = NewPopup("A");
+            var inA = Create("InA");
+            inA.transform.SetParent(a.transform);
+            PopupProbe b = NewPopupWithFirst("B", out _);
+            _stack.Open(a);
+            events.SetSelectedGameObject(inA);
+            _stack.Open(b);
+
+            a.Close();
+            b.Close();
+
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void FirstSelected_DestroyedWithoutRelease_Safe()
+        {
+            EventSystem events = NewEventSystem();
+            GameObject menu = Create("Menu");
+            GameObject outside = Create("Outside");
+            events.SetSelectedGameObject(menu);
+            GameObject item = Create("Popup");
+            item.transform.SetParent(_stack.transform);
+            item.SetActive(false);
+            UnreleasedPopup popup = item.AddComponent<UnreleasedPopup>();
+            popup._firstSelected = outside;
+            _stack.Open(popup);
+
+            UnityEngine.Object.DestroyImmediate(item);
+            _stack.LateUpdate();
+
+            Assert.AreEqual(0, _stack.Count);
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+        }
     }
 }

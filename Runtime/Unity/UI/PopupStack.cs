@@ -58,9 +58,10 @@ namespace UniCore.UI
             if (popup.Stack == this)
             {
                 _popups.Remove(popup);
+                HandOverSelection(popup);
                 _popups.Add(popup);
                 popup.transform.SetAsLastSibling();
-                popup.SelectFirst();
+                popup.TakeSelection();
                 return;
             }
 
@@ -103,7 +104,7 @@ namespace UniCore.UI
             popup.Stack = this;
             popup.OpenId++;
             _popups.Add(popup);
-            popup.SelectFirst();
+            popup.TakeSelection();
             popup.RaiseOpened();
             Opened?.Invoke(popup);
         }
@@ -118,8 +119,9 @@ namespace UniCore.UI
 
             popup.Stack = null;
             _popups.Remove(popup);
+            HandOverSelection(popup);
             popup.gameObject.SetActive(false);
-            popup.RestoreSelection();
+            popup.ReturnSelection(Top);
             RaiseClosed(popup);
             return true;
         }
@@ -176,15 +178,24 @@ namespace UniCore.UI
         {
             popup.Stack = null;
             _popups.Remove(popup);
+            HandOverSelection(popup);
             popup.IsLeaving = true;
             try
             {
-                popup.RestoreSelection();
+                popup.ReturnSelection(Top);
                 RaiseClosed(popup);
             }
             finally
             {
                 popup.IsLeaving = false;
+            }
+        }
+
+        private void HandOverSelection(Popup leaving)
+        {
+            for (int i = 0; i < _popups.Count; i++)
+            {
+                _popups[i].InheritSelection(leaving);
             }
         }
 
