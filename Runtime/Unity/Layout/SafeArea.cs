@@ -1,0 +1,93 @@
+using UnityEngine;
+
+namespace UniCore.Layout
+{
+    /// <summary>
+    /// RectTransform의 앵커를 화면의 안전 영역에 맞춥니다. 오프셋은 건드리지 않으므로 0으로 두세요.
+    /// </summary>
+    [AddComponentMenu("UniCore/Layout/SafeArea")]
+    [RequireComponent(typeof(RectTransform))]
+    public sealed class SafeArea : MonoBehaviour
+    {
+        [SerializeField] private bool _appliesLeft = true;
+        [SerializeField] private bool _appliesRight = true;
+        [SerializeField] private bool _appliesBottom = true;
+        [SerializeField] private bool _appliesTop = true;
+
+        private bool _isApplied;
+        private Rect _area;
+        private int _width;
+        private int _height;
+        private ScreenOrientation _orientation;
+
+        internal static bool TryCalculateAnchors(Rect safeArea, int screenWidth, int screenHeight, bool appliesLeft, bool appliesRight, bool appliesBottom, bool appliesTop, out Vector2 anchorMin, out Vector2 anchorMax)
+        {
+            anchorMin = Vector2.zero;
+            anchorMax = Vector2.one;
+            if (screenWidth <= 0 || screenHeight <= 0)
+            {
+                return false;
+            }
+
+            if (appliesLeft)
+            {
+                anchorMin.x = Mathf.Clamp01(safeArea.xMin / screenWidth);
+            }
+
+            if (appliesRight)
+            {
+                anchorMax.x = Mathf.Clamp01(safeArea.xMax / screenWidth);
+            }
+
+            if (appliesBottom)
+            {
+                anchorMin.y = Mathf.Clamp01(safeArea.yMin / screenHeight);
+            }
+
+            if (appliesTop)
+            {
+                anchorMax.y = Mathf.Clamp01(safeArea.yMax / screenHeight);
+            }
+
+            return true;
+        }
+
+        internal void OnEnable()
+        {
+            _isApplied = false;
+            Update();
+        }
+
+        internal void OnValidate()
+        {
+            _isApplied = false;
+        }
+
+        internal void Update()
+        {
+            Refresh(Screen.safeArea, Screen.width, Screen.height, Screen.orientation);
+        }
+
+        internal void Refresh(Rect safeArea, int screenWidth, int screenHeight, ScreenOrientation orientation)
+        {
+            if (_isApplied && safeArea == _area && screenWidth == _width && screenHeight == _height && orientation == _orientation)
+            {
+                return;
+            }
+
+            if (!TryCalculateAnchors(safeArea, screenWidth, screenHeight, _appliesLeft, _appliesRight, _appliesBottom, _appliesTop, out Vector2 anchorMin, out Vector2 anchorMax))
+            {
+                return;
+            }
+
+            var rect = (RectTransform)transform;
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            _isApplied = true;
+            _area = safeArea;
+            _width = screenWidth;
+            _height = screenHeight;
+            _orientation = orientation;
+        }
+    }
+}
