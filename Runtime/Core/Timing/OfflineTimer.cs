@@ -21,6 +21,16 @@ namespace UniCore.Timing
         }
 
         /// <summary>
+        /// 저장해 둔 <see cref="DateTime.Ticks"/>(UTC)로 잽니다. JsonUtility는 DateTime을 저장하지 않으므로 long 필드로 남기세요.
+        /// 0은 저장한 적이 없다는 뜻이라 0초입니다. 결과와 상관없이 게임은 nowUtc.Ticks를 새 값으로 저장하세요.
+        /// </summary>
+        public OfflineResult Measure(long lastSeenUtcTicks, DateTime nowUtc)
+        {
+            return Measure(
+                lastSeenUtcTicks == 0 ? nowUtc : new DateTime(lastSeenUtcTicks, DateTimeKind.Utc), nowUtc);
+        }
+
+        /// <summary>
         /// 두 시각은 모두 UTC여야 합니다. 결과와 상관없이 게임은 nowUtc를 새 lastSeenUtc로 저장하세요.
         /// </summary>
         public OfflineResult Measure(DateTime lastSeenUtc, DateTime nowUtc)

@@ -51,6 +51,31 @@ namespace UniCore.Tests.Timing
             Assert.That(result.WasCapped, Is.False);
         }
 
+        [Test]
+        public void SavedTicks_MeasureLikeTheTime()
+        {
+            OfflineResult result = new OfflineTimer(3600).Measure(Seen.Ticks, Seen.AddSeconds(90));
+            Assert.That(result.ElapsedSeconds, Is.EqualTo(90d));
+            Assert.That(new OfflineTimer(60).Measure(Seen.Ticks, Seen.AddDays(2)).WasCapped, Is.True);
+            Assert.That(new OfflineTimer(60).Measure(Seen.Ticks, Seen.AddDays(-2)).WasClockTurnedBack, Is.True);
+        }
+
+        [Test]
+        public void ZeroTicks_MeansNeverSeen()
+        {
+            OfflineResult result = new OfflineTimer(60).Measure(0L, Seen);
+            Assert.That(result.ElapsedSeconds, Is.EqualTo(0d));
+            Assert.That(result.WasCapped, Is.False);
+            Assert.That(result.WasClockTurnedBack, Is.False);
+        }
+
+        [Test]
+        public void Ticks_WithNowNotUtc_Throws()
+        {
+            var timer = new OfflineTimer(60);
+            Assert.That(() => timer.Measure(0L, DateTime.SpecifyKind(Seen, DateTimeKind.Local)), Throws.ArgumentException);
+        }
+
         [TestCase(DateTimeKind.Local)]
         [TestCase(DateTimeKind.Unspecified)]
         public void NotUtc_Throws(DateTimeKind kind)
