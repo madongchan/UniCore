@@ -25,7 +25,7 @@ namespace UniCore.Save
         public IReadOnlyDictionary<int, Func<string, string>> Migrations { get; set; }
 
         /// <summary>
-        /// 불러올 때와 쓰기 직전에 검사합니다. false거나 예외면 불러올 때는 깨진 파일로 보고, 쓸 때는 쓰지 않습니다.
+        /// 불러올 때와 쓰기 직전에 검사합니다. false거나 예외면 불러올 때는 Unreadable(파일은 그대로 둠)이고, 쓸 때는 쓰지 않습니다.
         /// </summary>
         public Func<T, bool> IsValid { get; set; }
 

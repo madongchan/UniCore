@@ -16,7 +16,7 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
-        public void Delete_RemovesEveryFileSoNothingComesBack()
+        public void TryDelete_RemovesEveryFileSoNothingComesBack()
         {
             Put(Main, FileText("2|main"));
             Put(Bak, FileText("1|bak"));
@@ -26,7 +26,7 @@ namespace UniCore.Tests.Save
             SaveStore<TestData> store = Loaded();
             store.MarkDirty();
 
-            Assert.That(store.Delete(), Is.True);
+            Assert.That(store.TryDelete(), Is.True);
             Assert.That(Files(), Is.Empty);
             Assert.That(store.Data.Name, Is.EqualTo("default"));
             Assert.That(store.IsDirty, Is.False);
@@ -34,21 +34,21 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
-        public void Delete_BeforeTheFolderExists_Succeeds()
+        public void TryDelete_BeforeTheFolderExists_Succeeds()
         {
             SaveOptions<TestData> options = Options();
             options.Folder = Path.Combine(Folder, "none");
-            Assert.That(Loaded(options).Delete(), Is.True);
+            Assert.That(Loaded(options).TryDelete(), Is.True);
         }
 
         [Test]
-        public void Delete_Fails_KeepsDataAndTheNewestSave()
+        public void TryDelete_Fails_KeepsDataAndTheNewestSave()
         {
             Put(Main, FileText("2|main"));
             SaveStore<TestData> store = Loaded();
             Directory.CreateDirectory(Bak);
 
-            Assert.That(store.Delete(), Is.False);
+            Assert.That(store.TryDelete(), Is.False);
             Assert.That(store.LastError, Is.Not.Null);
             Assert.That(store.Data.Gold, Is.EqualTo(2));
             Assert.That(Read(Main), Is.EqualTo(FileText("2|main")));
@@ -57,12 +57,12 @@ namespace UniCore.Tests.Save
 
         [TestCase("9|too new", 9)]
         [TestCase("no separator", 1)]
-        public void Delete_EndsTheReadOnlyState(string payload, int version)
+        public void TryDelete_EndsTheReadOnlyState(string payload, int version)
         {
             Put(Main, FileText(payload, version));
             SaveStore<TestData> store = Loaded();
 
-            Assert.That(store.Delete(), Is.True);
+            Assert.That(store.TryDelete(), Is.True);
             Assert.That(store.LastError, Is.Null);
             Assert.That(store.LoadError, Is.Null);
             store.MarkDirty();
@@ -70,13 +70,13 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
-        public void Delete_BeforeLoadOrWhileWriting_Throws()
+        public void TryDelete_BeforeLoadOrWhileWriting_Throws()
         {
             SaveStore<TestData> store = Store();
-            Assert.That(() => store.Delete(), Throws.InvalidOperationException);
+            Assert.That(() => store.TryDelete(), Throws.InvalidOperationException);
             store.Load();
             store.MarkDirty();
-            Serializer.OnSerialize = () => Assert.That(() => store.Delete(), Throws.InvalidOperationException);
+            Serializer.OnSerialize = () => Assert.That(() => store.TryDelete(), Throws.InvalidOperationException);
             Assert.That(store.Flush(), Is.True);
         }
 
@@ -145,7 +145,32 @@ namespace UniCore.Tests.Save
             Assert.That(store.IsDirty, Is.True);
             Assert.That(Files(), Is.EqualTo(new[] { "game.sav" }));
             Assert.That(Read(Main), Is.EqualTo(FileText("2|main")));
-            Assert.That(store.LoadError, kind == "tooNew" ? Is.Null : (NUnit.Framework.Constraints.IResolveConstraint)Is.Not.Null);
+            Assert.That(store.ImportError, kind == "tooNew" ? Is.Null : (NUnit.Framework.Constraints.IResolveConstraint)Is.Not.Null);
+            Assert.That(store.LoadError, Is.Null);
+        }
+
+        [Test]
+        public void Import_Refused_KeepsLoadErrorAndReportsItsOwn()
+        {
+            Put(Main, "broken");
+            SaveStore<TestData> store = Loaded();
+            Exception loadError = store.LoadError;
+
+            store.TryImport(System.Text.Encoding.UTF8.GetBytes(FileText("no separator")), out _);
+            Assert.That(store.ImportError, Is.InstanceOf<FormatException>());
+            Assert.That(store.LoadError, Is.SameAs(loadError).And.Not.Null);
+            store.TryImport(System.Text.Encoding.UTF8.GetBytes(FileText("1|ok")), out _);
+            Assert.That(store.ImportError, Is.Null);
+        }
+
+        [Test]
+        public void HugeText_IsRefusedWithoutCopyingIt()
+        {
+            SaveStore<TestData> store = Loaded();
+            var file = new byte[4 * 1024 * 1024];
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.That(store.TryPeek(file, out _), Is.False);
+            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.LessThan(64 * 1024));
         }
 
         [TestCase("9|too new", 9)]

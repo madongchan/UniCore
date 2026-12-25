@@ -384,7 +384,7 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
-        public void WriteFailsMovingTmpToMain_NextLoadFinishesIt()
+        public void WriteFailsMovingTmpToMain_BackupStillLoads()
         {
             Put(Bak, FileText("2|bak"));
             var store = Store();
@@ -396,9 +396,9 @@ namespace UniCore.Tests.Save
             Assert.That(Read(Bak), Is.EqualTo(FileText("2|bak")));
             Directory.Delete(Main);
             var again = Store();
-            Assert.That(again.Load(), Is.EqualTo(SaveLoadStatus.Loaded));
+            Assert.That(again.Load(), Is.EqualTo(SaveLoadStatus.RecoveredFromBackup));
             Assert.That(again.Data.Gold, Is.EqualTo(2));
-            Assert.That(Read(Bak), Is.EqualTo(FileText("2|bak")));
+            Assert.That(File.Exists(Tmp), Is.False);
         }
 
         [Test]

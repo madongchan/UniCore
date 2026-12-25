@@ -1,9 +1,10 @@
+using System;
 using System.Globalization;
 using System.IO;
 
 namespace UniCore.Save
 {
-    /// <summary>저장 하나가 쓰는 파일들(본 파일, .bak, .tmp, .corrupt-N)을 읽고 씁니다.</summary>
+    /// <summary>저장 하나가 쓰는 파일들(본 파일, .bak, .tmp, .old, .corrupt-N)을 읽고 씁니다.</summary>
     internal sealed class SaveFiles
     {
         private const int CorruptFilesKept = 3;
@@ -12,6 +13,7 @@ namespace UniCore.Save
         private readonly string _path;
         private readonly string _backupPath;
         private readonly string _tempPath;
+        private readonly string _oldBackupPath;
 
         public SaveFiles(string folder, string fileName)
         {
@@ -19,7 +21,11 @@ namespace UniCore.Save
             _path = Path.Combine(folder, fileName);
             _backupPath = _path + ".bak";
             _tempPath = _path + ".tmp";
+            _oldBackupPath = _path + ".old";
         }
+
+        /// <summary>시험에서 파일 작업 하나를 골라 실패시키려고, 바꾸기 직전에 그 파일 경로로 부릅니다.</summary>
+        public Action<string> BeforeStep { get; set; }
 
         /// <summary>파일이 없으면 null입니다.</summary>
         public byte[] ReadMain() => ReadIfExists(_path);
@@ -28,40 +34,95 @@ namespace UniCore.Save
         public byte[] ReadBackup() => ReadIfExists(_backupPath);
 
         /// <summary>
-        /// 이름을 바꾸기 전에 앱이 죽으면 본 파일은 없고 다 쓴 임시 파일만 남습니다. 그 파일이 가장 새 저장이므로 마저 바꿉니다.
+        /// 검사값이 맞는 임시 파일이 있는지 봅니다. 쓰기가 이름 바꾸기 전에 끊긴 것이며 본 파일과 백업보다 새 저장입니다.
         /// </summary>
-        public void FinishInterruptedWrite()
+        public bool HasIntactTemp()
+        {
+            byte[] temp = ReadIfExists(_tempPath);
+            return temp != null && SaveFileFormat.Decode(temp, out _, out _) != SaveFileState.Bad;
+        }
+
+        /// <summary>끊긴 쓰기를 마저 끝냅니다. 본 파일이 남아 있으면 깨진 파일이므로 따로 남깁니다.</summary>
+        public void PromoteTemp()
         {
             if (File.Exists(_path))
             {
-                return;
+                SetAsideMain();
             }
 
-            byte[] temp = ReadIfExists(_tempPath);
-            if (temp != null && SaveFileFormat.Decode(temp, out _, out _) != SaveFileState.Bad)
-            {
-                File.Move(_tempPath, _path);
-            }
+            Move(_tempPath, _path);
         }
 
-        /// <summary>임시 파일에 다 쓴 뒤 이름을 바꿉니다. 직전 본 파일은 백업이 됩니다.</summary>
+        /// <summary>
+        /// 임시 파일에 다 쓴 뒤 이름을 바꿉니다. 직전 본 파일은 백업이 됩니다.
+        /// 실패하면 본 파일과 백업을 되돌리고 임시 파일을 지운 다음 예외를 던집니다.
+        /// </summary>
         public void Write(byte[] bytes)
         {
             Directory.CreateDirectory(_folder);
+            try
+            {
+                WriteTemp(bytes);
+
+                // 본 파일이 없으면 백업이 유일한 저장본이므로 그대로 둡니다.
+                if (File.Exists(_path))
+                {
+                    ReplaceMain();
+                }
+                else
+                {
+                    Move(_tempPath, _path);
+                }
+            }
+            catch
+            {
+                // 남겨 두면 다음 Load가 실패한 저장을 적용할 수 있습니다.
+                TryDeleteFile(_tempPath);
+                throw;
+            }
+        }
+
+        private void WriteTemp(byte[] bytes)
+        {
             using (var stream = new FileStream(_tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
             {
+                BeforeStep?.Invoke(_tempPath);
                 stream.Write(bytes, 0, bytes.Length);
                 stream.Flush(true);
             }
+        }
 
-            // 본 파일이 없으면 백업이 유일한 저장본이므로 지우지 않습니다.
-            if (File.Exists(_path))
+        // 옛 백업은 새 본 파일이 자리 잡은 뒤에만 지웁니다. 그 전까지는 .old에 두어 되돌릴 수 있게 합니다.
+        private void ReplaceMain()
+        {
+            Delete(_oldBackupPath);
+            bool hadBackup = File.Exists(_backupPath);
+            if (hadBackup)
             {
-                File.Delete(_backupPath);
-                File.Move(_path, _backupPath);
+                Move(_backupPath, _oldBackupPath);
             }
 
-            File.Move(_tempPath, _path);
+            try
+            {
+                Move(_path, _backupPath);
+                Move(_tempPath, _path);
+            }
+            catch
+            {
+                if (!File.Exists(_path))
+                {
+                    TryMove(_backupPath, _path);
+                }
+
+                if (hadBackup && !File.Exists(_backupPath))
+                {
+                    TryMove(_oldBackupPath, _backupPath);
+                }
+
+                throw;
+            }
+
+            TryDeleteFile(_oldBackupPath);
         }
 
         /// <summary>이 저장의 파일을 모두 지웁니다. 중간에 실패해도 옛 백업이 되살아나지 않게 본 파일을 마지막에 지웁니다.</summary>
@@ -71,12 +132,13 @@ namespace UniCore.Save
             {
                 for (int number = 1; number <= CorruptFilesKept; number++)
                 {
-                    File.Delete(CorruptPath(number));
+                    Delete(CorruptPath(number));
                 }
 
-                File.Delete(_tempPath);
-                File.Delete(_backupPath);
-                File.Delete(_path);
+                Delete(_tempPath);
+                Delete(_oldBackupPath);
+                Delete(_backupPath);
+                Delete(_path);
             }
             catch (DirectoryNotFoundException)
             {
@@ -118,6 +180,41 @@ namespace UniCore.Save
             }
         }
 
+        // 이미 난 예외를 덮지 않도록, 뒷정리 실패는 넘어갑니다.
+        private void TryMove(string from, string to)
+        {
+            try
+            {
+                Move(from, to);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+            }
+        }
+
+        private void TryDeleteFile(string path)
+        {
+            try
+            {
+                Delete(path);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+            }
+        }
+
+        private void Move(string from, string to)
+        {
+            BeforeStep?.Invoke(from);
+            File.Move(from, to);
+        }
+
+        private void Delete(string path)
+        {
+            BeforeStep?.Invoke(path);
+            File.Delete(path);
+        }
+
         private void SetAside(string path)
         {
             // 빈 번호를 먼저 당겨야 새 파일이 늘 가장 큰 번호가 됩니다.
@@ -128,7 +225,7 @@ namespace UniCore.Save
                 {
                     if (number != next)
                     {
-                        File.Move(CorruptPath(number), CorruptPath(next));
+                        Move(CorruptPath(number), CorruptPath(next));
                     }
 
                     next++;
@@ -137,16 +234,16 @@ namespace UniCore.Save
 
             if (next > CorruptFilesKept)
             {
-                File.Delete(CorruptPath(1));
+                Delete(CorruptPath(1));
                 for (int number = 2; number <= CorruptFilesKept; number++)
                 {
-                    File.Move(CorruptPath(number), CorruptPath(number - 1));
+                    Move(CorruptPath(number), CorruptPath(number - 1));
                 }
 
                 next = CorruptFilesKept;
             }
 
-            File.Move(path, CorruptPath(next));
+            Move(path, CorruptPath(next));
         }
 
         private string CorruptPath(int number)

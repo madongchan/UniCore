@@ -26,6 +26,7 @@ namespace UniCore.Save
         private int _failures;
         private bool _hasDeadline;
         private double _deadline;
+        private double _deadlineSetAt;
 
         public SaveStore(SaveOptions<T> options)
         {
@@ -64,6 +65,16 @@ namespace UniCore.Save
             _createDefault = options.CreateDefault;
             _delaySeconds = options.DelaySeconds;
         }
+
+        internal Action<string> BeforeFileStep
+        {
+            set => _files.BeforeStep = value;
+        }
+
+        /// <summary>
+        /// 마지막 TryImport가 받지 않은 원인(Damaged, Unreadable). 그 밖의 결과면 null입니다.
+        /// </summary>
+        public Exception ImportError { get; private set; }
 
         /// <summary>Load 전에는 null입니다.</summary>
         public T Data { get; private set; }
@@ -105,9 +116,9 @@ namespace UniCore.Save
             ThrowIfWriting();
 
             // 다시 불러오면 Data가 바뀌므로 저장 안 된 변경을 먼저 남깁니다.
-            if (_loaded && !_readOnly && IsDirty && !Flush())
+            if (_loaded && !_readOnly && IsDirty)
             {
-                throw new IOException("저장 안 된 변경을 쓰지 못해 다시 불러오지 않았습니다.", LastError);
+                SaveBeforeReload();
             }
 
             LoadError = null;
@@ -136,6 +147,21 @@ namespace UniCore.Save
             return status;
         }
 
+        // Saved 안의 MarkDirty로 IsDirty가 남아도 쓰기에 성공했으면 다시 불러옵니다.
+        private void SaveBeforeReload()
+        {
+            bool written = Write(Data);
+            if (!_notifying)
+            {
+                Report(written);
+            }
+
+            if (!written)
+            {
+                throw new IOException("저장 안 된 변경을 쓰지 못해 다시 불러오지 않았습니다.", LastError);
+            }
+        }
+
         /// <summary>Data를 바꾼 뒤 부르세요.</summary>
         public void MarkDirty()
         {
@@ -155,9 +181,11 @@ namespace UniCore.Save
                 return;
             }
 
-            if (!_hasDeadline)
+            // 시계가 뒤로 가면 기다리던 시각이 아주 멀어지므로 다시 정합니다.
+            if (!_hasDeadline || now < _deadlineSetAt)
             {
                 _hasDeadline = true;
+                _deadlineSetAt = now;
                 _deadline = now + (_failures == 0 ? _delaySeconds : RetryDelay());
             }
 
@@ -170,6 +198,7 @@ namespace UniCore.Save
             if (!written)
             {
                 _hasDeadline = true;
+                _deadlineSetAt = now;
                 _deadline = now + RetryDelay();
             }
 
@@ -177,7 +206,7 @@ namespace UniCore.Save
         }
 
         /// <summary>
-        /// Data를 통째로 바꾸고 MarkDirty합니다. 백업은 남습니다. 저장까지 모두 지우려면 Delete를 부르세요.
+        /// Data를 통째로 바꾸고 MarkDirty합니다. 백업은 남습니다. 저장까지 모두 지우려면 TryDelete를 부르세요.
         /// </summary>
         public void Replace(T data)
         {
@@ -197,7 +226,7 @@ namespace UniCore.Save
         /// TooNew, Unreadable 상태도 풀립니다. 되돌릴 수 없으므로 플레이어의 확인을 받고 부르세요.
         /// 지우지 못하면 false이고 원인은 LastError에 있습니다. Data는 그대로이며 본 파일은 가장 나중에 지웁니다.
         /// </summary>
-        public bool Delete()
+        public bool TryDelete()
         {
             ThrowIfLoading();
             ThrowIfNotLoaded();
@@ -259,6 +288,7 @@ namespace UniCore.Save
         // 저장소의 상태를 다 바꾼 뒤에 알립니다.
         private void Report(bool written)
         {
+            bool wasNotifying = _notifying;
             _notifying = true;
             try
             {
@@ -274,7 +304,7 @@ namespace UniCore.Save
             }
             finally
             {
-                _notifying = false;
+                _notifying = wasNotifying;
             }
         }
 
@@ -364,10 +394,7 @@ namespace UniCore.Save
         private SaveLoadStatus ReadFiles(out T data, out bool needsWrite)
         {
             needsWrite = false;
-            _files.FinishInterruptedWrite();
-
-            byte[] main = _files.ReadMain();
-            SaveFileState mainState = Decode(main, out data, out bool migrated, out Exception mainError);
+            SaveFileState mainState = DecodeNewest(out data, out bool migrated, out Exception mainError);
             if (mainState == SaveFileState.Good)
             {
                 needsWrite = migrated;
@@ -417,6 +444,19 @@ namespace UniCore.Save
             }
 
             return status;
+        }
+
+        // 본 파일이 없거나 깨졌는데 다 쓴 임시 파일이 있으면, 그 파일이 가장 새 저장입니다.
+        private SaveFileState DecodeNewest(out T data, out bool migrated, out Exception error)
+        {
+            SaveFileState state = Decode(_files.ReadMain(), out data, out migrated, out error);
+            if ((state != SaveFileState.Missing && state != SaveFileState.Bad) || !_files.HasIntactTemp())
+            {
+                return state;
+            }
+
+            _files.PromoteTemp();
+            return Decode(_files.ReadMain(), out data, out migrated, out error);
         }
 
         private static bool IsProtected(SaveFileState state)

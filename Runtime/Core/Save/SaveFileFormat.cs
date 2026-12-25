@@ -12,6 +12,9 @@ namespace UniCore.Save
         private const int FormatNumber = 1;
         private const int HashLength = 64;
 
+        // 머리글은 100바이트를 넘지 않습니다. 줄 바꿈이 없는 큰 입력을 통째로 글자로 바꾸지 않게 합니다.
+        private const int HeaderLimit = 128;
+
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
 
         public static byte[] Encode(int version, string payload)
@@ -33,8 +36,9 @@ namespace UniCore.Save
             version = 0;
             payload = null;
 
-            int newLine = Array.IndexOf(file, (byte)'\n');
-            string header = Utf8.GetString(file, 0, newLine < 0 ? file.Length : newLine);
+            int limit = Math.Min(file.Length, HeaderLimit);
+            int newLine = Array.IndexOf(file, (byte)'\n', 0, limit);
+            string header = Utf8.GetString(file, 0, newLine < 0 ? limit : newLine);
             string[] parts = header.TrimEnd('\r').Split(' ');
             if (parts.Length < 2
                 || !string.Equals(parts[0], Magic, StringComparison.Ordinal)

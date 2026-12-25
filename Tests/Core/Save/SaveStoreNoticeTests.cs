@@ -126,6 +126,51 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
+        public void MarkDirtyInsideSaved_DoesNotFailReload()
+        {
+            SaveStore<TestData> store = Dirty();
+            store.Saved += store.MarkDirty;
+            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Loaded));
+        }
+
+        [Test]
+        public void ImportInsideSaved_KeepsTheRecursionGuard()
+        {
+            SaveStore<TestData> store = Dirty();
+            byte[] file = store.Export();
+            bool imported = false;
+            int calls = 0;
+            store.Saved += () =>
+            {
+                if (!imported)
+                {
+                    imported = true;
+                    store.TryImport(file, out _);
+                }
+            };
+            store.Saved += () =>
+            {
+                if (++calls < 20)
+                {
+                    store.MarkDirty();
+                    Assert.That(store.Flush(), Is.False);
+                }
+            };
+            store.Flush();
+            Assert.That(calls, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ClockGoingBack_DoesNotStallSaving()
+        {
+            SaveStore<TestData> store = Dirty();
+            store.Tick(100000);
+            store.Tick(10);
+            store.Tick(11);
+            Assert.That(store.IsDirty, Is.False);
+        }
+
+        [Test]
         public void LastError_IsOnTheInterface()
         {
             ISaveStore store = Dirty();

@@ -39,6 +39,7 @@ namespace UniCore.Save
         /// <summary>
         /// 남은 변경을 쓰고 더는 돌보지 않습니다. 더한 적이 없으면 false입니다. 저장 칸을 바꿀 때 씁니다.
         /// 쓰기에 실패해도 뺍니다. 남은 것이 있는지는 저장소의 IsDirty로 확인하세요.
+        /// Saved, SaveFailed 안에서는 저장소가 새로 쓰지 않으므로, 거기서 MarkDirty한 뒤 Remove하면 그 변경은 저장되지 않습니다.
         /// </summary>
         public bool Remove(ISaveStore store)
         {

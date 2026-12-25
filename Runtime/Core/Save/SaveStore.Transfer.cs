@@ -37,6 +37,7 @@ namespace UniCore.Save
             ThrowIfLoading();
             ThrowIfNotLoaded();
             ThrowIfWriting();
+            ImportError = null;
             if (_readOnly)
             {
                 result = SaveImportResult.ReadOnly;
@@ -46,7 +47,7 @@ namespace UniCore.Save
             SaveFileState state = Inspect(file, out T data, out Exception error);
             if (state != SaveFileState.Good)
             {
-                LoadError = error;
+                ImportError = error;
                 result = state == SaveFileState.TooNew ? SaveImportResult.TooNew
                     : state == SaveFileState.Rejected ? SaveImportResult.Unreadable
                     : SaveImportResult.Damaged;
