@@ -49,11 +49,18 @@ namespace UniCore.UI
             }
 
             LateUpdate();
+            // 부모가 숨겨진 동안 꺼진 팝업은 다른 스택에 아직 남아 있을 수 있습니다.
+            if (popup.Stack != null && popup.Stack != this)
+            {
+                popup.Stack.LateUpdate();
+            }
+
             if (popup.Stack == this)
             {
                 _popups.Remove(popup);
                 _popups.Add(popup);
                 popup.transform.SetAsLastSibling();
+                popup.SelectFirst();
                 return;
             }
 
@@ -96,6 +103,7 @@ namespace UniCore.UI
             popup.Stack = this;
             popup.OpenId++;
             _popups.Add(popup);
+            popup.SelectFirst();
             popup.RaiseOpened();
             Opened?.Invoke(popup);
         }
@@ -111,6 +119,7 @@ namespace UniCore.UI
             popup.Stack = null;
             _popups.Remove(popup);
             popup.gameObject.SetActive(false);
+            popup.RestoreSelection();
             RaiseClosed(popup);
             return true;
         }
@@ -170,6 +179,7 @@ namespace UniCore.UI
             popup.IsLeaving = true;
             try
             {
+                popup.RestoreSelection();
                 RaiseClosed(popup);
             }
             finally

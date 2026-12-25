@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace UniCore.UI
 {
@@ -7,11 +8,17 @@ namespace UniCore.UI
     [AddComponentMenu("UniCore/UI/Popup")]
     public class Popup : MonoBehaviour
     {
+        [Tooltip("켜 두면 PopupStack.HandleBack으로 닫힙니다.")]
         [SerializeField] internal bool _canCloseByBack = true;
+
+        [Tooltip("게임패드와 키보드용. 열릴 때 선택할 것을 넣으면, 닫힐 때 열기 전의 선택으로 돌아갑니다. 비우면 선택을 건드리지 않습니다.")]
+        [SerializeField] internal GameObject _firstSelected;
 
         internal PopupStack Stack;
         internal bool IsLeaving;
         internal int OpenId;
+
+        private GameObject _previousSelected;
 
         /// <summary>스택에 열려 있는지. 부모가 숨겨져 안 보여도 true입니다.</summary>
         public bool IsOpen => Stack != null;
@@ -65,6 +72,49 @@ namespace UniCore.UI
             {
                 Stack.Release(this);
             }
+        }
+
+        internal void SelectFirst()
+        {
+            EventSystem events = EventSystem.current;
+            if (_firstSelected == null || events == null || events.alreadySelecting)
+            {
+                return;
+            }
+
+            GameObject current = events.currentSelectedGameObject;
+            if (current != null && current.transform.IsChildOf(transform))
+            {
+                return;
+            }
+
+            // 다시 맨 위로 올릴 때는 처음 열기 전의 선택을 남깁니다.
+            if (_previousSelected == null)
+            {
+                _previousSelected = current;
+            }
+
+            events.SetSelectedGameObject(_firstSelected);
+        }
+
+        internal void RestoreSelection()
+        {
+            GameObject previous = _previousSelected;
+            _previousSelected = null;
+            EventSystem events = EventSystem.current;
+            if (_firstSelected == null || events == null || events.alreadySelecting)
+            {
+                return;
+            }
+
+            // 게임이 선택을 팝업 밖으로 옮겼으면 그대로 둡니다.
+            GameObject current = events.currentSelectedGameObject;
+            if (current != null && !current.transform.IsChildOf(transform))
+            {
+                return;
+            }
+
+            events.SetSelectedGameObject(previous != null && previous.activeInHierarchy ? previous : null);
         }
 
         internal void RaiseOpened()

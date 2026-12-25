@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.TestTools.Constraints;
 using Is = UnityEngine.TestTools.Constraints.Is;
@@ -442,6 +443,107 @@ namespace UniCore.UI
             PopupStack other = Create("Other").AddComponent<PopupStack>();
             other.Open(popup);
             Assert.AreSame(popup, other.Top);
+        }
+
+        [Test]
+        public void Open_DeactivatedOnOtherStackUnderHiddenParent_MovesHere()
+        {
+            PopupStack other = Create("Other").AddComponent<PopupStack>();
+            GameObject parent = Create("Parent");
+            PopupProbe popup = NewPopup();
+            popup.transform.SetParent(parent.transform);
+            _stack.Open(popup);
+            parent.SetActive(false);
+            popup.gameObject.SetActive(false);
+            parent.SetActive(true);
+
+            other.Open(popup);
+
+            Assert.AreEqual(0, _stack.Count);
+            Assert.AreSame(popup, other.Top);
+            Assert.AreEqual(1, popup.ClosedCount);
+        }
+
+        private EventSystem NewEventSystem()
+        {
+            return Create("EventSystem").AddComponent<EventSystem>();
+        }
+
+        private PopupProbe NewPopupWithFirst(string name, out GameObject first)
+        {
+            PopupProbe popup = NewPopup(name);
+            first = Create(name + "First");
+            first.transform.SetParent(popup.transform);
+            popup._firstSelected = first;
+            return popup;
+        }
+
+        [Test]
+        public void FirstSelected_SelectsOnOpen_RestoresOnClose()
+        {
+            EventSystem events = NewEventSystem();
+            GameObject menu = Create("Menu");
+            events.SetSelectedGameObject(menu);
+            PopupProbe a = NewPopupWithFirst("A", out GameObject firstA);
+            PopupProbe b = NewPopupWithFirst("B", out GameObject firstB);
+
+            _stack.Open(a);
+            Assert.AreSame(firstA, events.currentSelectedGameObject);
+            _stack.Open(b);
+            Assert.AreSame(firstB, events.currentSelectedGameObject);
+            _stack.HandleBack();
+            Assert.AreSame(firstA, events.currentSelectedGameObject);
+            a.Close();
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void FirstSelected_CloseAllAndOutsideDeactivate_Restore()
+        {
+            EventSystem events = NewEventSystem();
+            GameObject menu = Create("Menu");
+            events.SetSelectedGameObject(menu);
+            PopupProbe a = NewPopupWithFirst("A", out _);
+            PopupProbe b = NewPopupWithFirst("B", out _);
+            _stack.Open(a);
+            _stack.Open(b);
+
+            _stack.CloseAll();
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+
+            _stack.Open(a);
+            a.gameObject.SetActive(false);
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void FirstSelected_SelectionMovedElsewhere_IsKept()
+        {
+            EventSystem events = NewEventSystem();
+            GameObject menu = Create("Menu");
+            GameObject other = Create("Elsewhere");
+            events.SetSelectedGameObject(menu);
+            PopupProbe a = NewPopupWithFirst("A", out _);
+            _stack.Open(a);
+            events.SetSelectedGameObject(other);
+
+            a.Close();
+
+            Assert.AreSame(other, events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void NoFirstSelected_SelectionUntouched()
+        {
+            EventSystem events = NewEventSystem();
+            GameObject menu = Create("Menu");
+            events.SetSelectedGameObject(menu);
+            PopupProbe a = NewPopup("A");
+
+            _stack.Open(a);
+            Assert.AreSame(menu, events.currentSelectedGameObject);
+            a.Close();
+            Assert.AreSame(menu, events.currentSelectedGameObject);
         }
     }
 }
