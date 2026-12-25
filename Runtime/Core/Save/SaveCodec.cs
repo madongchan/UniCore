@@ -78,7 +78,7 @@ namespace UniCore.Save
             data = ToData(version, payload, out error);
             if (data == null)
             {
-                return SaveFileState.Bad;
+                return SaveFileState.Rejected;
             }
 
             migrated = version < _version;

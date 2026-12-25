@@ -16,6 +16,12 @@ namespace UniCore.Save
         Lost,
 
         /// <summary>더 새 버전의 저장입니다. Data는 기본값이고 아무것도 쓰지 않습니다.</summary>
-        TooNew
+        TooNew,
+
+        /// <summary>
+        /// 검사값은 맞지만 게임 코드(Migrations, Deserialize, IsValid)가 데이터로 바꾸지 못했습니다.
+        /// 파일은 그대로 두고 아무것도 쓰지 않습니다. 고친 버전에서 다시 읽을 수 있습니다. Data는 기본값입니다.
+        /// </summary>
+        Unreadable
     }
 }

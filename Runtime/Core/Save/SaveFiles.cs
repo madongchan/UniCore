@@ -27,6 +27,23 @@ namespace UniCore.Save
         /// <summary>파일이 없으면 null입니다.</summary>
         public byte[] ReadBackup() => ReadIfExists(_backupPath);
 
+        /// <summary>
+        /// 이름을 바꾸기 전에 앱이 죽으면 본 파일은 없고 다 쓴 임시 파일만 남습니다. 그 파일이 가장 새 저장이므로 마저 바꿉니다.
+        /// </summary>
+        public void FinishInterruptedWrite()
+        {
+            if (File.Exists(_path))
+            {
+                return;
+            }
+
+            byte[] temp = ReadIfExists(_tempPath);
+            if (temp != null && SaveFileFormat.Decode(temp, out _, out _) != SaveFileState.Bad)
+            {
+                File.Move(_tempPath, _path);
+            }
+        }
+
         /// <summary>임시 파일에 다 쓴 뒤 이름을 바꿉니다. 직전 본 파일은 백업이 됩니다.</summary>
         public void Write(byte[] bytes)
         {

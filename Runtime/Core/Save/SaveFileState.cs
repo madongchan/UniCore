@@ -6,6 +6,9 @@ namespace UniCore.Save
         Missing,
         Good,
         TooNew,
-        Bad
+        Bad,
+
+        /// <summary>검사값은 맞지만 게임 코드가 데이터로 바꾸지 못했습니다. 파일은 멀쩡합니다.</summary>
+        Rejected
     }
 }

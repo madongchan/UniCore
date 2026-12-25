@@ -31,33 +31,29 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
-        public void Crash_AfterMovingMainToBak_RecoversAndRewrites()
+        public void Crash_AfterMovingMainToBak_LoadsTmp()
         {
             Put(Bak, FileText("2|bak"));
             Put(Tmp, FileText("3|tmp"));
             var store = Store();
-            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.RecoveredFromBackup));
-            Assert.That(store.Data.Gold, Is.EqualTo(2));
-            Assert.That(store.IsDirty, Is.True);
-            Assert.That(store.Flush(), Is.True);
-            Assert.That(Read(Main), Is.EqualTo(FileText("2|bak")));
+            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Loaded));
+            Assert.That(store.Data.Gold, Is.EqualTo(3));
+            Assert.That(store.IsDirty, Is.False);
+            Assert.That(Read(Main), Is.EqualTo(FileText("3|tmp")));
             Assert.That(Read(Bak), Is.EqualTo(FileText("2|bak")));
         }
 
         [Test]
-        public void Crash_DuringVeryFirstWrite_IsNew()
+        public void Crash_AfterVeryFirstTmp_LoadsIt()
         {
             Put(Tmp, FileText("3|tmp"));
-            Assert.That(Store().Load(), Is.EqualTo(SaveLoadStatus.New));
+            Assert.That(Store().Load(), Is.EqualTo(SaveLoadStatus.Loaded));
         }
 
         [TestCase("")]
         [TestCase("garbage")]
         [TestCase("UNICORE 1 1 0000\n1|a")]
         [TestCase("checksum")]
-        [TestCase("noseparator")]
-        [TestCase("null")]
-        [TestCase("invalid")]
         [TestCase("version0")]
         public void BadMain_IsSetAsideAndBackupUsed(string kind)
         {
@@ -66,14 +62,6 @@ namespace UniCore.Tests.Save
             {
                 bad = FileText("1|a") + "x";
             }
-            else if (kind == "noseparator" || kind == "null")
-            {
-                bad = FileText(kind);
-            }
-            else if (kind == "invalid")
-            {
-                bad = FileText("-1|a");
-            }
             else if (kind == "version0")
             {
                 bad = FileText("1|a", 0);
@@ -81,9 +69,7 @@ namespace UniCore.Tests.Save
 
             Put(Main, bad);
             Put(Bak, FileText("5|bak"));
-            var options = Options();
-            options.IsValid = data => data.Gold >= 0;
-            var store = new SaveStore<TestData>(options);
+            SaveStore<TestData> store = Store();
 
             Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.RecoveredFromBackup));
             Assert.That(store.Data.Gold, Is.EqualTo(5));
@@ -340,14 +326,14 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
-        public void FailedMigration_IsBad()
+        public void FailedMigration_IsUnreadableAndKeptInPlace()
         {
             Put(Main, FileText("1|a", 1));
             var options = Options(2);
             options.Migrations = new Dictionary<int, Func<string, string>> { { 1, text => throw new FormatException() } };
             var store = new SaveStore<TestData>(options);
-            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Lost));
-            Assert.That(Read(Corrupt(1)), Is.EqualTo(FileText("1|a", 1)));
+            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Unreadable));
+            Assert.That(Read(Main), Is.EqualTo(FileText("1|a", 1)));
         }
 
         [Test]

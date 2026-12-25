@@ -68,19 +68,19 @@ namespace UniCore.Save
         public bool IsDirty { get; private set; }
 
         /// <summary>
-        /// 마지막 쓰기가 실패한 원인. 쓰기에 성공하면 null이 됩니다. TooNew로 불러왔다면 쓰지 않는 이유가 들어 있습니다.
+        /// 마지막 쓰기가 실패한 원인. 쓰기에 성공하면 null이 됩니다. TooNew나 Unreadable로 불러왔다면 쓰지 않는 이유가 들어 있습니다.
         /// </summary>
         public Exception LastError { get; private set; }
 
         /// <summary>
         /// 마지막 Load에서 본 파일이나 백업을 쓰지 못한 원인. 둘 다 그러면 본 파일 쪽입니다. 그런 파일이 없었으면 null입니다.
-        /// RecoveredFromBackup이나 Lost일 때 기록으로 남기세요. Deserialize, Migrations, IsValid에서 난 예외도 여기에 담깁니다.
+        /// RecoveredFromBackup, Lost, Unreadable일 때 기록으로 남기세요. Deserialize, Migrations, IsValid에서 난 예외도 여기에 담깁니다.
         /// </summary>
         public Exception LoadError { get; private set; }
 
         /// <summary>
         /// 파일을 읽어 Data를 채웁니다. 파일을 읽을 수 없으면 예외를 던지며, 다시 성공할 때까지 아무것도 쓰지 않습니다.
-        /// TooNew면 게임 진행을 막고 업데이트를 안내하세요. 아무것도 저장되지 않습니다.
+        /// TooNew나 Unreadable이면 게임 진행을 막고 업데이트를 안내하세요. 아무것도 저장되지 않습니다.
         /// Deserialize, Migrations, IsValid, CreateDefault 안에서 이 저장소를 부르면 InvalidOperationException입니다.
         /// </summary>
         public SaveLoadStatus Load()
@@ -115,10 +115,8 @@ namespace UniCore.Save
 
             Data = data;
             IsDirty = needsWrite;
-            _readOnly = status == SaveLoadStatus.TooNew;
-            LastError = _readOnly
-                ? new InvalidOperationException("더 새 버전에서 만든 저장이라 쓰지 않습니다. 앱을 업데이트해야 합니다.")
-                : null;
+            LastError = ReadOnlyReason(status);
+            _readOnly = LastError != null;
             _hasDeadline = false;
             _loaded = true;
             return status;
@@ -231,6 +229,7 @@ namespace UniCore.Save
         private SaveLoadStatus ReadFiles(out T data, out bool needsWrite)
         {
             needsWrite = false;
+            _files.FinishInterruptedWrite();
 
             byte[] main = _files.ReadMain();
             SaveFileState mainState = Decode(main, out data, out bool migrated, out Exception mainError);
@@ -240,19 +239,18 @@ namespace UniCore.Save
                 return SaveLoadStatus.Loaded;
             }
 
-            if (mainState == SaveFileState.TooNew)
+            // 멀쩡한 본 파일을 못 읽는 것이므로 백업을 대신 쓰지 않습니다. 쓰면 본 파일이 밀려 사라집니다.
+            if (IsProtected(mainState))
             {
-                data = CreateDefaultData();
-                return SaveLoadStatus.TooNew;
+                return KeepFiles(mainState, mainError, out data);
             }
 
             // 두 파일을 다 읽고 판단한 뒤에야 이름을 바꿉니다.
             byte[] backup = _files.ReadBackup();
             SaveFileState backupState = Decode(backup, out data, out _, out Exception backupError);
-            if (backupState == SaveFileState.TooNew)
+            if (IsProtected(backupState))
             {
-                data = CreateDefaultData();
-                return SaveLoadStatus.TooNew;
+                return KeepFiles(backupState, backupError, out data);
             }
 
             SaveLoadStatus status;
@@ -284,6 +282,33 @@ namespace UniCore.Save
             }
 
             return status;
+        }
+
+        private static bool IsProtected(SaveFileState state)
+        {
+            return state == SaveFileState.TooNew || state == SaveFileState.Rejected;
+        }
+
+        private SaveLoadStatus KeepFiles(SaveFileState state, Exception error, out T data)
+        {
+            data = CreateDefaultData();
+            ThrowIfReentered();
+            LoadError = error;
+            return state == SaveFileState.TooNew ? SaveLoadStatus.TooNew : SaveLoadStatus.Unreadable;
+        }
+
+        private Exception ReadOnlyReason(SaveLoadStatus status)
+        {
+            switch (status)
+            {
+                case SaveLoadStatus.TooNew:
+                    return new InvalidOperationException("더 새 버전에서 만든 저장이라 쓰지 않습니다. 앱을 업데이트해야 합니다.");
+                case SaveLoadStatus.Unreadable:
+                    return new InvalidOperationException(
+                        "저장 파일은 멀쩡하지만 게임 코드가 읽지 못해 쓰지 않습니다. LoadError의 원인을 고치세요.", LoadError);
+                default:
+                    return null;
+            }
         }
 
         private T CreateDefaultData()

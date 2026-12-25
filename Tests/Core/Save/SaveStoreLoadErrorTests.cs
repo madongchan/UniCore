@@ -27,7 +27,7 @@ namespace UniCore.Tests.Save
             SaveOptions<TestData> options = Options(2);
             options.Migrations = new System.Collections.Generic.Dictionary<int, Func<string, string>> { { 1, _ => throw thrown } };
             var store = new SaveStore<TestData>(options);
-            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Lost));
+            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Unreadable));
             Assert.That(store.LoadError, Is.SameAs(thrown));
         }
 
@@ -48,7 +48,7 @@ namespace UniCore.Tests.Save
             SaveOptions<TestData> options = Options();
             options.IsValid = _ => false;
             var store = new SaveStore<TestData>(options);
-            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Lost));
+            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Unreadable));
             Assert.That(store.LoadError, Is.TypeOf<InvalidDataException>().And.Message.Contains("IsValid"));
         }
     }
