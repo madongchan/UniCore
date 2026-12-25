@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 
 namespace UniCore.Save
@@ -11,17 +10,9 @@ namespace UniCore.Save
     /// </summary>
     public sealed class SaveStore<T> : ISaveStore, ISaveErrorSource where T : class
     {
-        private const int CorruptFilesKept = 3;
-
-        private readonly string _folder;
-        private readonly string _path;
-        private readonly string _backupPath;
-        private readonly string _tempPath;
-        private readonly int _version;
-        private readonly ISaveSerializer<T> _serializer;
+        private readonly SaveFiles _files;
+        private readonly SaveCodec<T> _codec;
         private readonly Func<T> _createDefault;
-        private readonly Func<string, string>[] _migrations;
-        private readonly Func<T, bool> _isValid;
         private readonly double _delaySeconds;
 
         private bool _loaded;
@@ -64,30 +55,10 @@ namespace UniCore.Save
                 throw new ArgumentException("DelaySeconds는 0 이상의 수여야 합니다.", nameof(options));
             }
 
-            _folder = options.Folder;
-            _path = Path.Combine(options.Folder, options.FileName);
-            _backupPath = _path + ".bak";
-            _tempPath = _path + ".tmp";
-            _version = options.Version;
-            _serializer = options.Serializer;
+            _files = new SaveFiles(options.Folder, options.FileName);
+            _codec = new SaveCodec<T>(options.Version, options.Serializer, options.Migrations, options.IsValid);
             _createDefault = options.CreateDefault;
-            _isValid = options.IsValid;
             _delaySeconds = options.DelaySeconds;
-
-            _migrations = new Func<string, string>[_version - 1];
-            for (int from = 1; from < _version; from++)
-            {
-                if (options.Migrations == null
-                    || !options.Migrations.TryGetValue(from, out Func<string, string> step)
-                    || step == null)
-                {
-                    throw new ArgumentException(
-                        "Migrations에 버전 " + from.ToString(CultureInfo.InvariantCulture) + " 단계가 없습니다.",
-                        nameof(options));
-                }
-
-                _migrations[from - 1] = step;
-            }
         }
 
         /// <summary>Load 전에는 null입니다.</summary>
@@ -240,27 +211,7 @@ namespace UniCore.Save
             IsDirty = false;
             try
             {
-                if (_isValid != null && !_isValid(Data))
-                {
-                    throw new InvalidOperationException("IsValid를 통과하지 못한 데이터라 쓰지 않았습니다.");
-                }
-
-                byte[] bytes = SaveFileFormat.Encode(_version, _serializer.Serialize(Data));
-                Directory.CreateDirectory(_folder);
-                using (var stream = new FileStream(_tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    stream.Write(bytes, 0, bytes.Length);
-                    stream.Flush(true);
-                }
-
-                // 본 파일이 없으면 백업이 유일한 저장본이므로 지우지 않습니다.
-                if (File.Exists(_path))
-                {
-                    File.Delete(_backupPath);
-                    File.Move(_path, _backupPath);
-                }
-
-                File.Move(_tempPath, _path);
+                _files.Write(_codec.Encode(Data));
             }
             catch (Exception exception)
             {
@@ -281,8 +232,8 @@ namespace UniCore.Save
         {
             needsWrite = false;
 
-            byte[] main = ReadIfExists(_path);
-            SaveFileState mainState = Parse(main, out data, out bool migrated, out Exception mainError);
+            byte[] main = _files.ReadMain();
+            SaveFileState mainState = Decode(main, out data, out bool migrated, out Exception mainError);
             if (mainState == SaveFileState.Good)
             {
                 needsWrite = migrated;
@@ -296,8 +247,8 @@ namespace UniCore.Save
             }
 
             // 두 파일을 다 읽고 판단한 뒤에야 이름을 바꿉니다.
-            byte[] backup = ReadIfExists(_backupPath);
-            SaveFileState backupState = Parse(backup, out data, out _, out Exception backupError);
+            byte[] backup = _files.ReadBackup();
+            SaveFileState backupState = Decode(backup, out data, out _, out Exception backupError);
             if (backupState == SaveFileState.TooNew)
             {
                 data = CreateDefaultData();
@@ -313,7 +264,7 @@ namespace UniCore.Save
             else
             {
                 data = CreateDefaultData();
-                status = mainState == SaveFileState.Missing && backupState == SaveFileState.Missing && !HasCorruptFile()
+                status = mainState == SaveFileState.Missing && backupState == SaveFileState.Missing && !_files.HasSetAside()
                     ? SaveLoadStatus.New
                     : SaveLoadStatus.Lost;
             }
@@ -324,12 +275,12 @@ namespace UniCore.Save
             // 더 오래된 백업을 먼저 옮겨야 본 파일이 더 오래 남습니다.
             if (backupState == SaveFileState.Bad)
             {
-                SetAside(_backupPath);
+                _files.SetAsideBackup();
             }
 
             if (mainState == SaveFileState.Bad)
             {
-                SetAside(_path);
+                _files.SetAsideMain();
             }
 
             return status;
@@ -340,131 +291,12 @@ namespace UniCore.Save
             return _createDefault() ?? throw new InvalidOperationException("CreateDefault가 null을 돌려줬습니다.");
         }
 
-        private static byte[] ReadIfExists(string path)
+        // 게임 코드(Deserialize 등)가 이 저장소를 다시 부른 것은 파일 문제가 아니라 코드 오류입니다.
+        private SaveFileState Decode(byte[] file, out T data, out bool migrated, out Exception error)
         {
-            // File.Exists는 권한 오류도 false라서, 있는 저장을 없다고 보지 않게 직접 읽습니다.
-            try
-            {
-                return File.ReadAllBytes(path);
-            }
-            catch (FileNotFoundException)
-            {
-                return null;
-            }
-            catch (DirectoryNotFoundException)
-            {
-                return null;
-            }
-        }
-
-        private SaveFileState Parse(byte[] file, out T data, out bool migrated, out Exception error)
-        {
-            data = null;
-            migrated = false;
-            error = null;
-            if (file == null)
-            {
-                return SaveFileState.Missing;
-            }
-
-            SaveFileState decoded = SaveFileFormat.Decode(file, out int version, out string payload);
-            if (decoded != SaveFileState.Good)
-            {
-                if (decoded == SaveFileState.Bad)
-                {
-                    error = new InvalidDataException("저장 파일의 머리글이나 검사값이 맞지 않습니다.");
-                }
-
-                return decoded;
-            }
-
-            if (version > _version)
-            {
-                return SaveFileState.TooNew;
-            }
-
-            try
-            {
-                for (int from = version; from < _version; from++)
-                {
-                    payload = _migrations[from - 1](payload);
-                }
-
-                data = payload == null ? null : _serializer.Deserialize(payload);
-                if (data == null)
-                {
-                    error = new InvalidDataException("저장 내용을 데이터로 바꾸지 못했습니다.");
-                }
-                else if (_isValid != null && !_isValid(data))
-                {
-                    data = null;
-                    error = new InvalidDataException("저장 데이터가 IsValid를 통과하지 못했습니다.");
-                }
-            }
-            catch (Exception exception)
-            {
-                data = null;
-                error = exception;
-            }
-
-            // 다시 부른 것은 파일이 깨진 것이 아니라 코드 오류입니다.
+            SaveFileState state = _codec.Decode(file, out data, out migrated, out error);
             ThrowIfReentered();
-            if (data == null)
-            {
-                return SaveFileState.Bad;
-            }
-
-            migrated = version < _version;
-            return SaveFileState.Good;
-        }
-
-        private bool HasCorruptFile()
-        {
-            for (int number = 1; number <= CorruptFilesKept; number++)
-            {
-                if (File.Exists(CorruptPath(number)))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private void SetAside(string path)
-        {
-            // 빈 번호를 먼저 당겨야 새 파일이 늘 가장 큰 번호가 됩니다.
-            int next = 1;
-            for (int number = 1; number <= CorruptFilesKept; number++)
-            {
-                if (File.Exists(CorruptPath(number)))
-                {
-                    if (number != next)
-                    {
-                        File.Move(CorruptPath(number), CorruptPath(next));
-                    }
-
-                    next++;
-                }
-            }
-
-            if (next > CorruptFilesKept)
-            {
-                File.Delete(CorruptPath(1));
-                for (int number = 2; number <= CorruptFilesKept; number++)
-                {
-                    File.Move(CorruptPath(number), CorruptPath(number - 1));
-                }
-
-                next = CorruptFilesKept;
-            }
-
-            File.Move(path, CorruptPath(next));
-        }
-
-        private string CorruptPath(int number)
-        {
-            return _path + ".corrupt-" + number.ToString(CultureInfo.InvariantCulture);
+            return state;
         }
     }
 }

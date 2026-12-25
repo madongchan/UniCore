@@ -1,0 +1,120 @@
+using System.Globalization;
+using System.IO;
+
+namespace UniCore.Save
+{
+    /// <summary>저장 하나가 쓰는 파일들(본 파일, .bak, .tmp, .corrupt-N)을 읽고 씁니다.</summary>
+    internal sealed class SaveFiles
+    {
+        private const int CorruptFilesKept = 3;
+
+        private readonly string _folder;
+        private readonly string _path;
+        private readonly string _backupPath;
+        private readonly string _tempPath;
+
+        public SaveFiles(string folder, string fileName)
+        {
+            _folder = folder;
+            _path = Path.Combine(folder, fileName);
+            _backupPath = _path + ".bak";
+            _tempPath = _path + ".tmp";
+        }
+
+        /// <summary>파일이 없으면 null입니다.</summary>
+        public byte[] ReadMain() => ReadIfExists(_path);
+
+        /// <summary>파일이 없으면 null입니다.</summary>
+        public byte[] ReadBackup() => ReadIfExists(_backupPath);
+
+        /// <summary>임시 파일에 다 쓴 뒤 이름을 바꿉니다. 직전 본 파일은 백업이 됩니다.</summary>
+        public void Write(byte[] bytes)
+        {
+            Directory.CreateDirectory(_folder);
+            using (var stream = new FileStream(_tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+
+            // 본 파일이 없으면 백업이 유일한 저장본이므로 지우지 않습니다.
+            if (File.Exists(_path))
+            {
+                File.Delete(_backupPath);
+                File.Move(_path, _backupPath);
+            }
+
+            File.Move(_tempPath, _path);
+        }
+
+        public bool HasSetAside()
+        {
+            for (int number = 1; number <= CorruptFilesKept; number++)
+            {
+                if (File.Exists(CorruptPath(number)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void SetAsideMain() => SetAside(_path);
+
+        public void SetAsideBackup() => SetAside(_backupPath);
+
+        private static byte[] ReadIfExists(string path)
+        {
+            // File.Exists는 권한 오류도 false라서, 있는 저장을 없다고 보지 않게 직접 읽습니다.
+            try
+            {
+                return File.ReadAllBytes(path);
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return null;
+            }
+        }
+
+        private void SetAside(string path)
+        {
+            // 빈 번호를 먼저 당겨야 새 파일이 늘 가장 큰 번호가 됩니다.
+            int next = 1;
+            for (int number = 1; number <= CorruptFilesKept; number++)
+            {
+                if (File.Exists(CorruptPath(number)))
+                {
+                    if (number != next)
+                    {
+                        File.Move(CorruptPath(number), CorruptPath(next));
+                    }
+
+                    next++;
+                }
+            }
+
+            if (next > CorruptFilesKept)
+            {
+                File.Delete(CorruptPath(1));
+                for (int number = 2; number <= CorruptFilesKept; number++)
+                {
+                    File.Move(CorruptPath(number), CorruptPath(number - 1));
+                }
+
+                next = CorruptFilesKept;
+            }
+
+            File.Move(path, CorruptPath(next));
+        }
+
+        private string CorruptPath(int number)
+        {
+            return _path + ".corrupt-" + number.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+}
