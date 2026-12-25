@@ -13,8 +13,11 @@ namespace UniCore.UI
     [AddComponentMenu("UniCore/UI/Press Button")]
     public class PressButton : Button
     {
+        [Tooltip("누르는 동안의 크기 배율. 1이면 작아지지 않습니다.")]
         [SerializeField, Min(0f)] private float _pressedScale = 0.94f;
+        [Tooltip("크기가 바뀌는 데 걸리는 시간(초). timeScale의 영향을 받지 않습니다.")]
         [SerializeField, Min(0f)] private float _scaleSeconds = 0.08f;
+        [Tooltip("누름을 받은 뒤 다음 누름을 무시하는 시간(초). 0이면 끕니다.")]
         [SerializeField, Min(0f)] private float _repeatBlockSeconds = 0.3f;
 
         private double _acceptedTime = double.NegativeInfinity;
@@ -55,9 +58,19 @@ namespace UniCore.UI
         /// <inheritdoc/>
         public override void OnSubmit(BaseEventData eventData)
         {
-            if (TryAccept())
+            if (!TryAccept())
             {
-                base.OnSubmit(eventData);
+                return;
+            }
+
+            base.OnSubmit(eventData);
+            // onClick에서 버튼을 끄거나 막았으면 보여 주지 않습니다.
+            if (IsActive() && IsInteractable())
+            {
+                // Submit에는 누르고 떼는 알림이 없어 여기서 한 번 보여 줍니다.
+                RememberScale();
+                StopScaling();
+                _scaling = StartCoroutine(Pulse());
             }
         }
 
@@ -70,13 +83,7 @@ namespace UniCore.UI
                 return;
             }
 
-            // 돌아가는 중에 다시 누르면 처음 크기를 그대로 둡니다.
-            if (!_isScaled)
-            {
-                _originalScale = transform.localScale;
-                _isScaled = true;
-            }
-
+            RememberScale();
             ScaleTo(_originalScale * _pressedScale, false);
         }
 
@@ -127,6 +134,43 @@ namespace UniCore.UI
 
             _acceptedTime = now;
             return true;
+        }
+
+        // 돌아가는 중에 다시 누르면 처음 크기를 그대로 둡니다.
+        private void RememberScale()
+        {
+            if (!_isScaled)
+            {
+                _originalScale = transform.localScale;
+                _isScaled = true;
+            }
+        }
+
+        private IEnumerator Pulse()
+        {
+            Vector3 pressed = _originalScale * _pressedScale;
+            if (_scaleSeconds > 0f)
+            {
+                IEnumerator down = Scale(pressed, false);
+                while (down.MoveNext())
+                {
+                    yield return down.Current;
+                }
+
+                IEnumerator up = Scale(_originalScale, true);
+                while (up.MoveNext())
+                {
+                    yield return up.Current;
+                }
+
+                yield break;
+            }
+
+            // 바꾸는 시간이 0이어도 눈에 보이게 잠깐 둡니다.
+            transform.localScale = pressed;
+            yield return new WaitForSecondsRealtime(0.1f);
+            transform.localScale = _originalScale;
+            _isScaled = false;
         }
 
         private void Release()
@@ -184,7 +228,6 @@ namespace UniCore.UI
 
             transform.localScale = target;
             _isScaled = !isReturn;
-            _scaling = null;
         }
 
         private static float NotNegative(float value)

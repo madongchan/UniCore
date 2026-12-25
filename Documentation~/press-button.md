@@ -23,7 +23,8 @@ public class BuyScreen : MonoBehaviour
 ```
 
 - 마우스, 터치, 키보드와 게임패드의 Submit이 모두 `onClick`을 부르고, 연속 눌림 막기도 똑같이 적용됩니다.
-- 누르는 동안 작아지는 표현은 마우스와 터치에만 있습니다. Submit으로 누를 때는 `Button`의 색 전환만 보입니다.
+- Submit으로 누르면 한 번 작아졌다가 돌아옵니다(Scale Seconds가 0이면 0.1초 동안). `onClick`에서 버튼을 끄거나 막으면 보이지 않습니다.
+- 선택된 버튼은 `Button`의 Selected Color(또는 Selected Sprite)로 보입니다. 기본 색은 차이가 거의 없으므로 게임패드를 지원하면 눈에 띄게 바꾸세요.
 
 ## 함께 보기
 

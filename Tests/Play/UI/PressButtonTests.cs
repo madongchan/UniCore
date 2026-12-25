@@ -149,5 +149,59 @@ namespace UniCore.UI
             _button.OnPointerDown(Pointer());
             Assert.AreEqual(2f, Scale, 0.001f);
         }
+
+        [UnityTest]
+        public IEnumerator Submit_ShowsPressThenReturns()
+        {
+            Time.timeScale = 0f;
+            _button.ScaleSeconds = 0f;
+
+            _button.OnSubmit(new BaseEventData(null));
+            Assert.AreEqual(1.88f, Scale, 0.001f);
+
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual(2f, Scale, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator Submit_Animated_ReachesPressedScaleThenReturns()
+        {
+            _button.ScaleSeconds = 0.1f;
+            float smallest = Scale;
+
+            _button.OnSubmit(new BaseEventData(null));
+            float end = Time.realtimeSinceStartup + 0.6f;
+            while (Time.realtimeSinceStartup < end)
+            {
+                smallest = Mathf.Min(smallest, Scale);
+                yield return null;
+            }
+
+            Assert.AreEqual(1.88f, smallest, 0.001f);
+            Assert.AreEqual(2f, Scale, 0.001f);
+        }
+
+        [Test]
+        public void Submit_DisabledWhilePressed_RestoresAtOnce()
+        {
+            _button.ScaleSeconds = 0f;
+
+            _button.OnSubmit(new BaseEventData(null));
+            _button.gameObject.SetActive(false);
+
+            Assert.AreEqual(2f, Scale, 0.001f);
+        }
+
+        [Test]
+        public void Submit_ClickHidesButton_NoPress()
+        {
+            _button.ScaleSeconds = 0f;
+            _button.onClick.AddListener(() => _button.gameObject.SetActive(false));
+
+            _button.OnSubmit(new BaseEventData(null));
+
+            Assert.AreEqual(1, _clicks);
+            Assert.AreEqual(2f, Scale, 0.001f);
+        }
     }
 }
