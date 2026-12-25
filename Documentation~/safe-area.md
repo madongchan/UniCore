@@ -24,3 +24,5 @@ public static class SafeAreaSetup
 ## 함께 보기
 
 [도트 화면 크기](pixel-grid.md) · [팝업](popup.md)
+
+- Unity 6000.7의 uGUI에도 `UnityEngine.UI.SafeArea`가 있습니다. `using UniCore.Layout;`과 `using UnityEngine.UI;`를 함께 쓰는 파일에서는 이름이 겹쳐 컴파일되지 않으므로 `using SafeArea = UniCore.Layout.SafeArea;`를 적습니다. Component 메뉴에서는 **UniCore > Layout** 아래의 것을 고릅니다.

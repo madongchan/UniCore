@@ -18,19 +18,30 @@ A Unity library for the code you keep rewriting in every game: build it properly
 
 **저장과 시간**
 
-- [저장 `SaveStore`](Documentation~/save.md): 저장 파일이 깨져 진행 상황을 잃는 일을 백업 복구로 줄입니다. WebGL은 [설정이 더 필요합니다](Documentation~/save.md#webgl).
+- [저장 `SaveStore`](Documentation~/save.md): 저장 파일이 깨져 진행 상황을 잃는 일을 백업 복구로 줄입니다. 지우기, 클라우드용 내보내기와 가져오기도 합니다. WebGL은 [설정이 더 필요합니다](Documentation~/save.md#webgl).
 - [재사용 대기 시간 `Cooldown`](Documentation~/cooldown.md): 남은 시간과 버튼 진행률을 한곳에서 계산합니다.
+- [차는 값 `RefillTimer`](Documentation~/refill-timer.md): 하트처럼 시간이 지나면 차는 값을, 앱을 꺼 둔 동안까지 계산합니다.
 - [꺼 둔 시간 `OfflineTimer`](Documentation~/offline-timer.md): 기기 시간을 뒤로 돌려 음수 시간이 나오는 일을 막습니다.
+
+**글자와 규칙**
+
+- [남은 시간 글자 `DurationText`](Documentation~/duration-text.md): 초를 `1:02:03`이나 `1일 2시간`으로 씁니다.
+- [큰 수 `AmountText`](Documentation~/amount-text.md): 큰 수를 `1.2만`, `1.2K`처럼 줄여 씁니다.
+- [조사 `KoreanParticle`](Documentation~/korean-particle.md): 이름에 따라 "당근을", "해바라기씨를"처럼 조사를 붙입니다.
+- [알림 점 `RedDotTree`](Documentation~/red-dot.md): 안쪽 화면의 알림 수를 바깥 버튼까지 합산합니다.
+- [가중치 뽑기 `WeightedPicker`](Documentation~/weighted-picker.md): 확률이 다른 항목에서 하나를 뽑고 확률을 알려 줍니다.
 
 **화면과 동작**
 
 - [도트 화면 `PixelGrid`](Documentation~/pixel-grid.md): 도트 칸 크기가 제각각으로 보이는 일을 정수 배율로 막습니다.
 - [스프라이트 동작 `SpriteClipPlayer`](Documentation~/sprite-clip.md): 동작을 이름으로 부르고, 한 번짜리 동작이 끝난 때를 알려 줍니다.
+- [화면 덮기 `ScreenTransition`](Documentation~/screen-transition.md): 화면을 덮은 뒤 씬을 부르고, 그동안 입력을 막습니다.
 
 **UI**
 
-- [팝업 `PopupStack`](Documentation~/popup.md): 겹친 팝업이 뒤로 가기(Android 뒤로, PC의 Esc, 게임패드 B)에 엉뚱한 순서로 닫히는 일을 막습니다.
+- [팝업 `PopupStack`](Documentation~/popup.md): 겹친 팝업이 뒤로 가기(Android 뒤로, PC의 Esc, 게임패드 B)에 엉뚱한 순서로 닫히는 일을 막습니다. 확인과 취소 결과를 `await`로 받습니다.
 - [누름 버튼 `PressButton`](Documentation~/press-button.md): 연달아 눌러 구매가 두 번 되는 일을 막습니다.
+- [입력 막기 `InputBlocker`](Documentation~/input-blocker.md): 여러 곳에서 겹쳐 막아도 모두 풀 때까지 막혀 있습니다.
 
 **오브젝트와 소리**
 
@@ -73,6 +84,10 @@ https://github.com/madongchan/UniCore.git#v0.3.0
 
 버전은 git 태그(`v0.3.0`)로 구분합니다. 새 버전을 쓰려면 주소 끝 태그를 바꿉니다. 태그를 바꾸기 전에는 게임에 변화가 없습니다.
 
+## 샘플
+
+Package Manager에서 **UniCore > Samples > 메인 화면**을 **Import**하고 `MainScreen` 씬을 열어 Play를 누릅니다. 차는 하트, 선물과 알림 점, 상점과 확인 팝업, 저장, 화면 덮기를 마우스, 터치, 게임패드로 눌러 볼 수 있습니다. 그림 파일 없이 Unity 내장 리소스만 쓰고, Input Manager와 Input System 어느 설정에서도 동작합니다.
+
 ## 짧게 써 보기
 
 저장: 값을 바꾸고 `MarkDirty()`를 부르면 `SaveRunner`가 알아서 씁니다. 게임이 일시정지되거나 포커스를 잃거나 꺼질 때도 씁니다.
@@ -94,18 +109,12 @@ public class GameSave : MonoBehaviour
 
     private void Awake()
     {
-        _store = new SaveStore<GameData>(new SaveOptions<GameData>
+        _store = SaveStores.Create<GameData>("game.sav");
+        SaveLoadStatus status = _store.Load();
+        if (status == SaveLoadStatus.TooNew || status == SaveLoadStatus.Unreadable)
         {
-            Folder = Application.persistentDataPath,
-            FileName = "game.sav",
-            Version = 1,
-            Serializer = new JsonUtilitySerializer<GameData>(),
-            CreateDefault = () => new GameData()
-        });
-
-        if (_store.Load() == SaveLoadStatus.TooNew)
-        {
-            // 더 새 버전의 저장입니다. 게임을 멈추고 업데이트를 안내해야 합니다.
+            // 파일은 멀쩡하지만 읽지 못해 저장하지 않습니다. 업데이트를 안내하거나 원인을 고쳐야 합니다.
+            Debug.LogError(_store.LastError);
             return;
         }
 
@@ -117,6 +126,9 @@ public class GameSave : MonoBehaviour
         _store.Data.gold += amount;
         _store.MarkDirty();
     }
+
+    // 처음부터 다시 하기. 지우지 못하면 false입니다.
+    public bool TryResetSave() => _store.TryDelete();
 }
 ```
 
@@ -141,14 +153,14 @@ public class Lobby : MonoBehaviour
 ## 믿고 쓸 수 있는 근거
 
 - 외부 패키지를 쓰지 않습니다. 의존성은 Unity의 uGUI, 오디오, JSON 직렬화뿐입니다.
-- 저장, 광고 결과, 시간, 도트 배율의 핵심 계산(`Runtime/Core`)은 `UnityEngine` 없이 컴파일됩니다.
+- 저장, 광고 결과, 시간, 도트 배율, 알림 점, 뽑기, 글자 만들기의 계산(`Runtime/Core`)은 `UnityEngine` 없이 컴파일됩니다.
 - 0.3.0에서 .NET 시험 121개, Unity EditMode 208개, PlayMode 76개가 모두 통과했습니다. Unity 시험은 6000.3과 6000.7에서 돌렸습니다.
 
 ## 들어 있지 않은 것
 
-- 광고 SDK 연동
+- 광고 SDK (붙이는 부모 클래스 `RewardedAdBehaviour`만 있습니다)
 - 저장 암호화와 조작 방지 (검사값은 깨진 파일을 찾는 용도입니다)
-- 클라우드 저장, 서버 검증
+- 클라우드 서비스 연동(`Export`, `TryImport`로 바이트만 주고받습니다), 서버 검증
 - 앱이 광고 도중에 종료됐을 때의 보상 복구
 
 ## 더 보기

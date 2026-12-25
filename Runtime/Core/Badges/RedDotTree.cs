@@ -34,7 +34,7 @@ namespace UniCore.Badges
                 if (_nodes[path].Children.Count > 0)
                 {
                     throw new ArgumentException(
-                        $"'{path}'는 다른 경로의 부모라 개수를 직접 넣을 수 없습니다. 목록에서 빼거나 \"{path}/기타\" 같은 끝 경로를 만드세요.",
+                        $"'{path}'은(는) 다른 경로의 부모라 개수를 직접 넣을 수 없습니다. 목록에서 빼거나 \"{path}/기타\" 같은 끝 경로를 만드세요.",
                         nameof(leafPaths));
                 }
             }
@@ -47,7 +47,7 @@ namespace UniCore.Badges
             Node node = Find(path);
             if (node.Children.Count > 0)
             {
-                throw new ArgumentException($"'{path}'는 부모 경로라 개수가 합계로 정해집니다. 끝 경로에 넣으세요.", nameof(path));
+                throw new ArgumentException($"'{path}'은(는) 부모 경로라 개수가 합계로 정해집니다. 끝 경로에 넣으세요.", nameof(path));
             }
 
             if (count < 0 || (long)Root(node).Count - node.Count + count > int.MaxValue)
@@ -145,7 +145,7 @@ namespace UniCore.Badges
                 return node;
             }
 
-            throw new ArgumentException($"'{path}'는 없는 경로입니다. 생성자에 넣은 경로와 그 부모만 쓸 수 있습니다.", nameof(path));
+            throw new ArgumentException($"'{path}'은(는) 없는 경로입니다. 생성자에 넣은 경로와 그 부모만 쓸 수 있습니다.", nameof(path));
         }
 
         private static Node Root(Node node)
@@ -262,7 +262,7 @@ namespace UniCore.Badges
             _runaway = null;
             if (errors != null)
             {
-                throw new AggregateException("레드닷 알림 함수에서 예외가 났습니다. 개수는 모두 반영됐습니다.", errors);
+                throw new AggregateException("알림 점 Watch 함수에서 예외가 났습니다. 개수는 모두 반영됐습니다.", errors);
             }
         }
 

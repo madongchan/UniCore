@@ -85,7 +85,7 @@ public class FadePopup : Popup
 | 씬 전환, 끄기, 없애기 | 바로 스택에서 빠지고 `cancel`이 취소됩니다 |
 | 애니메이션이 예외를 던짐 | 로그를 남기고 닫습니다 |
 
-- 닫히는 동안 라이브러리가 팝업의 `CanvasGroup.interactable`을 꺼서(없으면 붙입니다) 버튼, 토글 같은 `Selectable`이 마우스, 터치, Submit으로 눌리지 않습니다. 닫히면 원래 값으로 돌립니다. 클릭은 뒤의 화면으로 새지 않습니다. `Selectable`이 아닌 `IPointerClickHandler`, `EventTrigger`와 `ignoreParentGroups`를 켠 아래쪽 `CanvasGroup`은 막지 못합니다.
+- 닫히는 동안 라이브러리가 팝업의 `CanvasGroup.interactable`을 꺼서(없으면 붙입니다) 버튼, 토글 같은 `Selectable`이 마우스, 터치, Submit으로 눌리지 않습니다. 닫히면 원래 값으로 돌립니다. 클릭은 뒤의 화면으로 새지 않습니다. `Selectable`이 아닌 `IPointerClickHandler`, `EventTrigger`와 `ignoreParentGroups`를 켠 아래쪽 `CanvasGroup`은 막지 못합니다. 이런 처리기는 첫 줄에서 `popup.IsClosing`을 확인해 닫는 중이면 아무것도 하지 않아야 합니다.
 - `cancel`은 애니메이션이 끝난 직후에도 취소됩니다.
 - 애니메이션이 끝나지 않으면 닫히지 않습니다. `CloseAll`로는 마저 닫을 수 있습니다. 시간이 멈춘 동안 여는 팝업은 `Time.unscaledDeltaTime`을 쓰세요.
 - 다시 열 때 모습을 되돌리는 일은 `OnOpened`에서 합니다.

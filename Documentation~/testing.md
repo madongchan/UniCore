@@ -15,3 +15,7 @@
 4. `Unity -batchmode -nographics -projectPath <폴더> -runTests -testPlatform PlayMode -testResults <xml> -logFile <log>` (`-quit` 없이)
 
 `Dev~`에서 EditMode를 돌릴 때도 빈 `Dev~/Assets` 폴더가 있어야 합니다.
+
+## 샘플
+
+`Samples~`는 패키지에서는 컴파일되지 않습니다. `sh Dev~/check-samples.sh <Unity 실행 파일>`이 임시 프로젝트에 샘플을 복사해 PlayMode 시험으로 눌러 봅니다. 시험 코드는 `Dev~/sample-check`에 있습니다.
