@@ -41,7 +41,7 @@ public class Title : MonoBehaviour
 
 ## 주의
 
-- 이어폰을 뽑는 등 출력 장치가 바뀌면(`AudioSettings.OnAudioConfigurationChanged`) 배경음은 처음부터 다시 틉니다. 그때 나던 효과음은 다시 내지 않습니다. 코드에서 `AudioClip.Create`로 만든 클립은 오디오를 다시 켠 뒤 재생되지 않으므로 새로 만들어야 합니다.
+- 이어폰을 뽑는 등 출력 장치가 바뀌면(`AudioSettings.OnAudioConfigurationChanged`) 배경음은 처음부터 다시 틉니다. 줄어들던 곡은 다시 틀지 않고 끝냅니다. 그때 나던 효과음은 다시 내지 않습니다. 코드에서 `AudioClip.Create`로 만든 클립은 오디오를 다시 켠 뒤 재생되지 않으므로 새로 만들어야 합니다.
 - 배경음의 `AudioSource`를 밖에서 멈췄으면 같은 이름으로 `PlayMusic`을 다시 불러 틉니다.
 - 음량은 게임에서 저장합니다. 최종 음량은 항목 음량 × `MusicVolume` 또는 `EffectVolume`입니다.
 - 효과음 자리(기본 8)가 다 차면 가장 오래된 소리를 바꿉니다.

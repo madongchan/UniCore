@@ -194,6 +194,45 @@ namespace UniCore.Sound
             }
         }
 
+        [UnityTest]
+        public IEnumerator AudioDeviceReset_FadingOutMusicEnds([Values] bool isStop)
+        {
+            string[] paths = { "Assets/UniCoreFadeOut.wav", "Assets/UniCoreFadeIn.wav" };
+            try
+            {
+                foreach (string path in paths)
+                {
+                    System.IO.File.WriteAllBytes(path, SilentWav(44100 * 10));
+                    UnityEditor.AssetDatabase.ImportAsset(path);
+                    var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                    _settings.Entries.Add(new SoundEntry { Name = clip.name, Clip = clip });
+                }
+
+                _player.PlayMusic("UniCoreFadeOut", 0f);
+                if (isStop)
+                {
+                    _player.StopMusic(30f);
+                }
+                else
+                {
+                    _player.PlayMusic("UniCoreFadeIn", 30f);
+                }
+
+                AudioSettings.Reset(AudioSettings.GetConfiguration());
+                yield return null;
+
+                string[] expected = isStop ? new string[0] : new[] { "UniCoreFadeIn" };
+                CollectionAssert.AreEqual(expected, Playing(true));
+            }
+            finally
+            {
+                foreach (string path in paths)
+                {
+                    UnityEditor.AssetDatabase.DeleteAsset(path);
+                }
+            }
+        }
+
         private static byte[] SilentWav(int samples)
         {
             var stream = new System.IO.MemoryStream();

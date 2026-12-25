@@ -235,9 +235,20 @@ namespace UniCore.Sound
         {
             for (int i = 0; i < _music.Length; i++)
             {
-                if (_music[i].Entry != null && !_music[i].Source.isPlaying)
+                if (_music[i].Entry == null || _music[i].Source.isPlaying)
+                {
+                    continue;
+                }
+
+                if (_music[i].Target > 0f)
                 {
                     _music[i].Source.Play();
+                }
+                else
+                {
+                    // 줄어들던 곡은 처음부터 되살리지 않고 끝냅니다.
+                    _music[i].Level = 0f;
+                    StopIfSilent(i);
                 }
             }
         }
