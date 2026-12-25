@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools.Constraints;
+using Is = UnityEngine.TestTools.Constraints.Is;
+
+namespace UniCore.Sound
+{
+    public class SoundPlayerTests
+    {
+        private SoundSettings _settings;
+        private SoundPlayer _player;
+        private readonly List<AudioClip> _clips = new List<AudioClip>();
+
+        [SetUp]
+        public void SetUp()
+        {
+            _settings = ScriptableObject.CreateInstance<SoundSettings>();
+            Add("a");
+            Add("b");
+            Add("c");
+            Add("d");
+            Add("half", 0.5f);
+            Add("limited", 1f, 2);
+            _settings.Entries.Add(new SoundEntry { Name = "empty" });
+
+            var item = new GameObject("Sound");
+            item.SetActive(false);
+            _player = item.AddComponent<SoundPlayer>();
+            _player.Settings = _settings;
+            _player.EffectVoiceCount = 3;
+            item.SetActive(true);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            UnityEngine.Object.DestroyImmediate(_player.gameObject);
+            UnityEngine.Object.DestroyImmediate(_settings);
+            foreach (AudioClip clip in _clips)
+            {
+                UnityEngine.Object.DestroyImmediate(clip);
+            }
+
+            _clips.Clear();
+        }
+
+        private void Add(string name, float volume = 1f, int max = 0)
+        {
+            AudioClip clip = AudioClip.Create(name, 44100 * 10, 1, 44100, false);
+            _clips.Add(clip);
+            _settings.Entries.Add(new SoundEntry { Name = name, Clip = clip, Volume = volume, MaxSimultaneous = max });
+        }
+
+        private string[] Playing(bool loop)
+        {
+            return _player.GetComponents<AudioSource>()
+                .Where(source => source.loop == loop && source.isPlaying)
+                .Select(source => source.clip.name)
+                .OrderBy(name => name)
+                .ToArray();
+        }
+
+        private AudioSource Source(string clipName)
+        {
+            return _player.GetComponents<AudioSource>()
+                .Single(source => source.isPlaying && source.clip.name == clipName);
+        }
+
+        [Test]
+        public void PlayEffect_AllBusy_ReplacesOldest()
+        {
+            _player.PlayEffect("a");
+            _player.PlayEffect("b");
+            _player.PlayEffect("c");
+            _player.PlayEffect("d");
+
+            CollectionAssert.AreEqual(new[] { "b", "c", "d" }, Playing(false));
+        }
+
+        [Test]
+        public void PlayEffect_OverMaxSimultaneous_ReplacesSameSoundsOldest()
+        {
+            _player.PlayEffect("a");
+            _player.PlayEffect("limited");
+            _player.PlayEffect("limited");
+            _player.PlayEffect("limited");
+
+            CollectionAssert.AreEqual(new[] { "a", "limited", "limited" }, Playing(false));
+        }
+
+        [Test]
+        public void Volumes_MultiplyClampAndApplyAtOnce()
+        {
+            _player.PlayEffect("half");
+            _player.PlayMusic("half", 0f);
+
+            _player.EffectVolume = 0.5f;
+            _player.MusicVolume = 0.25f;
+
+            var sources = _player.GetComponents<AudioSource>().Where(source => source.isPlaying).ToArray();
+            Assert.AreEqual(0.25f, sources.Single(source => !source.loop).volume, 0.001f);
+            Assert.AreEqual(0.125f, sources.Single(source => source.loop).volume, 0.001f);
+            _player.EffectVolume = 2f;
+            _player.MusicVolume = -1f;
+            Assert.AreEqual(1f, _player.EffectVolume);
+            Assert.AreEqual(0f, _player.MusicVolume);
+            Assert.Throws<ArgumentException>(() => _player.MusicVolume = float.NaN);
+        }
+
+        [Test]
+        public void BadArguments_Throw()
+        {
+            Assert.Throws<KeyNotFoundException>(() => _player.PlayEffect("nope"));
+            Assert.Throws<InvalidOperationException>(() => _player.PlayEffect("empty"));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _player.PlayMusic("a", -1f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _player.StopMusic(float.NaN));
+            _player.Settings = null;
+            Assert.Throws<InvalidOperationException>(() => _player.PlayEffect("a"));
+        }
+
+        [Test]
+        public void PlayMusic_CrossFades()
+        {
+            _player.PlayMusic("a", 0f);
+            _player.PlayMusic("b", 1f);
+
+            Assert.AreEqual("b", _player.CurrentMusic);
+            _player.Tick(0.25f);
+            Assert.AreEqual(0.75f, Source("a").volume, 0.001f);
+            Assert.AreEqual(0.25f, Source("b").volume, 0.001f);
+
+            _player.Tick(1f);
+            CollectionAssert.AreEqual(new[] { "b" }, Playing(true));
+            Assert.AreEqual(1f, Source("b").volume, 0.001f);
+        }
+
+        [Test]
+        public void PlayMusic_Same_DoesNothing()
+        {
+            _player.PlayMusic("a", 1f);
+            _player.Tick(0.5f);
+
+            _player.PlayMusic("a", 0f);
+
+            Assert.AreEqual(0.5f, Source("a").volume, 0.001f);
+        }
+
+        [Test]
+        public void FadeInterrupted_ContinuesFromPresentVolume()
+        {
+            _player.PlayMusic("a", 0f);
+            _player.PlayMusic("b", 1f);
+            _player.Tick(0.25f);
+
+            _player.PlayMusic("a", 1f);
+            Assert.AreEqual(0.75f, Source("a").volume, 0.001f);
+            Assert.AreEqual(0.25f, Source("b").volume, 0.001f);
+
+            _player.StopMusic(1f);
+            Assert.IsNull(_player.CurrentMusic);
+            Assert.AreEqual(0.75f, Source("a").volume, 0.001f);
+            _player.Tick(0.5f);
+            Assert.AreEqual(0.375f, Source("a").volume, 0.001f);
+            _player.Tick(0.6f);
+            CollectionAssert.IsEmpty(Playing(true));
+        }
+
+        [Test]
+        public void ThirdMusicDuringFade_ReplacesQuieterSource()
+        {
+            _player.PlayMusic("a", 0f);
+            _player.PlayMusic("b", 1f);
+            _player.Tick(0.25f);
+
+            _player.PlayMusic("c", 1f);
+
+            CollectionAssert.AreEqual(new[] { "a", "c" }, Playing(true));
+            Assert.AreEqual(0.75f, Source("a").volume, 0.001f);
+            Assert.AreEqual(0f, Source("c").volume, 0.001f);
+        }
+
+        [Test]
+        public void ReEnabled_MusicPlaysAgain()
+        {
+            _player.PlayMusic("a", 0f);
+
+            _player.gameObject.SetActive(false);
+            _player.gameObject.SetActive(true);
+
+            CollectionAssert.AreEqual(new[] { "a" }, Playing(true));
+        }
+
+        [Test]
+        public void Tick_AndPlayEffect_AllocateNothing()
+        {
+            _player.PlayMusic("a", 0f);
+            _player.PlayMusic("b", 100f);
+            _player.Tick(0.01f);
+            _player.PlayEffect("a");
+            TestDelegate tick = () => _player.Tick(0.01f);
+            TestDelegate effect = () => _player.PlayEffect("a");
+            tick();
+            effect();
+
+            Assert.That(tick, Is.Not.AllocatingGCMemory());
+            Assert.That(effect, Is.Not.AllocatingGCMemory());
+        }
+    }
+}

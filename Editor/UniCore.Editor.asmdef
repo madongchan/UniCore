@@ -1,0 +1,7 @@
+{
+  "name": "UniCore.Editor",
+  "rootNamespace": "UniCore",
+  "references": ["UniCore.Unity", "UnityEngine.UI", "UnityEditor.UI"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}

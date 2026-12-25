@@ -1,0 +1,325 @@
+using System;
+using UnityEngine;
+
+namespace UniCore.Sound
+{
+    /// <summary>효과음과 배경음을 재생합니다. 음량 저장은 게임에서 합니다.</summary>
+    [AddComponentMenu("UniCore/Sound/Sound Player")]
+    public sealed class SoundPlayer : MonoBehaviour
+    {
+        private struct Voice
+        {
+            public AudioSource Source;
+            public SoundEntry Entry;
+            public long Order;
+        }
+
+        private struct Music
+        {
+            public AudioSource Source;
+            public SoundEntry Entry;
+            public float Level;
+            public float Target;
+            public float Speed;
+        }
+
+        [SerializeField] private SoundSettings _settings;
+        [SerializeField, Min(1)] private int _effectVoiceCount = 8;
+
+        private readonly Music[] _music = new Music[2];
+        private Voice[] _voices;
+        private long _order;
+        private float _musicVolume = 1f;
+        private float _effectVolume = 1f;
+
+        internal SoundSettings Settings
+        {
+            set => _settings = value;
+        }
+
+        internal int EffectVoiceCount
+        {
+            set => _effectVoiceCount = value;
+        }
+
+        /// <summary>배경음 음량 (0~1). 바로 적용됩니다.</summary>
+        public float MusicVolume
+        {
+            get => _musicVolume;
+            set
+            {
+                _musicVolume = Clamp(value);
+                for (int i = 0; i < _music.Length; i++)
+                {
+                    Apply(i);
+                }
+            }
+        }
+
+        /// <summary>효과음 음량 (0~1). 바로 적용됩니다.</summary>
+        public float EffectVolume
+        {
+            get => _effectVolume;
+            set
+            {
+                _effectVolume = Clamp(value);
+                if (_voices == null)
+                {
+                    return;
+                }
+
+                foreach (Voice voice in _voices)
+                {
+                    if (voice.Entry != null && voice.Source != null)
+                    {
+                        voice.Source.volume = voice.Entry.Volume * _effectVolume;
+                    }
+                }
+            }
+        }
+
+        /// <summary>틀고 있는 배경음 이름. 없으면 null.</summary>
+        public string CurrentMusic { get; private set; }
+
+        /// <summary>효과음을 냅니다. 자리가 없으면 가장 오래된 소리를 바꿉니다.</summary>
+        public void PlayEffect(string name)
+        {
+            SoundEntry entry = Find(name);
+            CreateSources();
+
+            int free = -1;
+            int oldest = 0;
+            int oldestSame = -1;
+            int sameCount = 0;
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                if (!_voices[i].Source.isPlaying)
+                {
+                    free = i;
+                    continue;
+                }
+
+                if (_voices[i].Order < _voices[oldest].Order)
+                {
+                    oldest = i;
+                }
+
+                if (_voices[i].Entry == entry)
+                {
+                    sameCount++;
+                    if (oldestSame < 0 || _voices[i].Order < _voices[oldestSame].Order)
+                    {
+                        oldestSame = i;
+                    }
+                }
+            }
+
+            bool isOverLimit = entry.MaxSimultaneous > 0 && sameCount >= entry.MaxSimultaneous;
+            int index = isOverLimit ? oldestSame : free >= 0 ? free : oldest;
+
+            _voices[index].Entry = entry;
+            _voices[index].Order = ++_order;
+            AudioSource source = _voices[index].Source;
+            source.Stop();
+            source.clip = entry.Clip;
+            source.volume = entry.Volume * _effectVolume;
+            source.Play();
+        }
+
+        /// <summary>배경음을 바꿉니다. 같은 곡이면 아무 일도 없고, 다르면 겹치며 넘어갑니다.</summary>
+        public void PlayMusic(string name, float fadeSeconds = 0.5f)
+        {
+            CheckFade(fadeSeconds);
+            SoundEntry entry = Find(name);
+            if (name == CurrentMusic)
+            {
+                return;
+            }
+
+            CreateSources();
+            int next = IndexFor(entry);
+            if (_music[next].Entry != entry || !_music[next].Source.isPlaying)
+            {
+                _music[next].Entry = entry;
+                _music[next].Level = 0f;
+                _music[next].Source.Stop();
+                _music[next].Source.clip = entry.Clip;
+                _music[next].Source.volume = 0f;
+                _music[next].Source.Play();
+            }
+
+            CurrentMusic = name;
+            Fade(next, 1f, fadeSeconds);
+            Fade(1 - next, 0f, fadeSeconds);
+        }
+
+        /// <summary>배경음을 서서히 끕니다.</summary>
+        public void StopMusic(float fadeSeconds = 0.5f)
+        {
+            CheckFade(fadeSeconds);
+            CurrentMusic = null;
+            Fade(0, 0f, fadeSeconds);
+            Fade(1, 0f, fadeSeconds);
+        }
+
+        // 오브젝트를 끄면 AudioSource가 멈추므로, 다시 켜면 배경음을 이어서 틉니다.
+        private void OnEnable()
+        {
+            for (int i = 0; i < _music.Length; i++)
+            {
+                if (_music[i].Entry != null && _music[i].Source != null && !_music[i].Source.isPlaying)
+                {
+                    _music[i].Source.Play();
+                }
+            }
+        }
+
+        private void Update()
+        {
+            Tick(Time.unscaledDeltaTime);
+        }
+
+        internal void Tick(float deltaSeconds)
+        {
+            for (int i = 0; i < _music.Length; i++)
+            {
+                if (_music[i].Entry == null || _music[i].Level == _music[i].Target)
+                {
+                    continue;
+                }
+
+                _music[i].Level = Mathf.MoveTowards(_music[i].Level, _music[i].Target, _music[i].Speed * deltaSeconds);
+                Apply(i);
+                StopIfSilent(i);
+            }
+        }
+
+        // 같은 곡이 아직 들리면 그 자리, 아니면 빈 자리, 둘 다 쓰는 중이면 더 작게 들리는 자리.
+        private int IndexFor(SoundEntry entry)
+        {
+            for (int i = 0; i < _music.Length; i++)
+            {
+                if (_music[i].Entry == entry)
+                {
+                    return i;
+                }
+            }
+
+            for (int i = 0; i < _music.Length; i++)
+            {
+                if (_music[i].Entry == null)
+                {
+                    return i;
+                }
+            }
+
+            return _music[0].Level * _music[0].Entry.Volume <= _music[1].Level * _music[1].Entry.Volume ? 0 : 1;
+        }
+
+        private void Fade(int index, float target, float seconds)
+        {
+            if (_music[index].Entry == null)
+            {
+                return;
+            }
+
+            _music[index].Target = target;
+            if (seconds > 0f)
+            {
+                _music[index].Speed = Mathf.Abs(target - _music[index].Level) / seconds;
+                return;
+            }
+
+            _music[index].Level = target;
+            Apply(index);
+            StopIfSilent(index);
+        }
+
+        private void Apply(int index)
+        {
+            if (_music[index].Entry != null && _music[index].Source != null)
+            {
+                _music[index].Source.volume = _music[index].Level * _music[index].Entry.Volume * _musicVolume;
+            }
+        }
+
+        private void StopIfSilent(int index)
+        {
+            if (_music[index].Level > 0f || _music[index].Target > 0f)
+            {
+                return;
+            }
+
+            _music[index].Entry = null;
+            if (_music[index].Source != null)
+            {
+                _music[index].Source.Stop();
+                _music[index].Source.clip = null;
+            }
+        }
+
+        private SoundEntry Find(string name)
+        {
+            if (_settings == null)
+            {
+                throw new InvalidOperationException($"'{this.name}'의 SoundPlayer에 SoundSettings가 없습니다.");
+            }
+
+            SoundEntry entry = _settings.Find(name);
+            if (entry.Clip == null)
+            {
+                throw new InvalidOperationException($"'{_settings.name}' 에셋의 '{name}' 소리에 AudioClip이 없습니다.");
+            }
+
+            return entry;
+        }
+
+        // 다른 컴포넌트의 Awake에서 불러도 되도록 처음 쓸 때 만듭니다.
+        private void CreateSources()
+        {
+            if (_voices != null)
+            {
+                return;
+            }
+
+            _voices = new Voice[Mathf.Max(1, _effectVoiceCount)];
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                _voices[i].Source = CreateSource(false);
+            }
+
+            for (int i = 0; i < _music.Length; i++)
+            {
+                _music[i].Source = CreateSource(true);
+            }
+        }
+
+        private AudioSource CreateSource(bool isLoop)
+        {
+            AudioSource source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = isLoop;
+            // 켜진 오브젝트에 붙이면 끝날 때까지 재생 중으로 보일 수 있습니다.
+            source.Stop();
+            return source;
+        }
+
+        private static void CheckFade(float fadeSeconds)
+        {
+            if (!(fadeSeconds >= 0f))
+            {
+                throw new ArgumentOutOfRangeException(nameof(fadeSeconds));
+            }
+        }
+
+        private static float Clamp(float volume)
+        {
+            if (float.IsNaN(volume))
+            {
+                throw new ArgumentException("음량은 숫자여야 합니다.", nameof(volume));
+            }
+
+            return Mathf.Clamp01(volume);
+        }
+    }
+}
