@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace UniCore.Sound
 {
@@ -27,6 +28,10 @@ namespace UniCore.Sound
         [SerializeField] private SoundSettings _settings;
         [Tooltip("효과음을 동시에 낼 수 있는 수. 처음 소리를 낼 때 만들고 그 뒤에는 바뀌지 않습니다.")]
         [SerializeField, Min(1)] private int _effectVoiceCount = 8;
+        [Tooltip("효과음을 보낼 AudioMixer 그룹. 비우면 AudioListener로 바로 나갑니다. 처음 소리를 낼 때 적용합니다.")]
+        [SerializeField] private AudioMixerGroup _effectOutput;
+        [Tooltip("배경음을 보낼 AudioMixer 그룹. 비우면 AudioListener로 바로 나갑니다. 처음 소리를 낼 때 적용합니다.")]
+        [SerializeField] private AudioMixerGroup _musicOutput;
 
         private readonly Music[] _music = new Music[2];
         private Voice[] _voices;
@@ -43,6 +48,11 @@ namespace UniCore.Sound
         internal int EffectVoiceCount
         {
             set => _effectVoiceCount = value;
+        }
+
+        internal AudioMixerGroup EffectOutput
+        {
+            set => _effectOutput = value;
         }
 
         /// <summary>배경음 음량 (0~1). 바로 적용됩니다.</summary>
@@ -134,13 +144,19 @@ namespace UniCore.Sound
             source.Play();
         }
 
-        /// <summary>배경음을 바꿉니다. 같은 곡이면 아무 일도 없고, 다르면 겹치며 넘어갑니다. 꺼져 있으면 켜질 때 틉니다.</summary>
+        /// <summary>배경음을 바꿉니다. 같은 곡이면 그대로 두되 밖에서 멈췄으면 다시 틀고, 다르면 겹치며 넘어갑니다. 꺼져 있으면 켜질 때 틉니다.</summary>
         public void PlayMusic(string name, float fadeSeconds = 0.5f)
         {
             CheckFade(fadeSeconds);
             SoundEntry entry = Find(name);
             if (name == CurrentMusic)
             {
+                // AudioListener.pause 동안에는 isPlaying이 false라 멈췄는지 알 수 없습니다.
+                if (isActiveAndEnabled && !AudioListener.pause)
+                {
+                    PlayStoppedMusic();
+                }
+
                 return;
             }
 
@@ -165,6 +181,7 @@ namespace UniCore.Sound
 
         private void OnEnable()
         {
+            AudioSettings.OnAudioConfigurationChanged += RestoreAfterAudioReset;
             if (CurrentMusic != null)
             {
                 StartMusic(Find(CurrentMusic), _startFadeSeconds);
@@ -174,6 +191,7 @@ namespace UniCore.Sound
         // 컴포넌트만 꺼도 소리가 멈추게 합니다. 배경음은 이름을 기억했다가 켜질 때 처음부터 틉니다.
         private void OnDisable()
         {
+            AudioSettings.OnAudioConfigurationChanged -= RestoreAfterAudioReset;
             _startFadeSeconds = 0f;
             if (_voices == null)
             {
@@ -194,6 +212,44 @@ namespace UniCore.Sound
                 _music[i].Level = 0f;
                 _music[i].Target = 0f;
                 StopIfSilent(i);
+            }
+        }
+
+        // 이어폰을 뽑는 등 출력 장치가 바뀌면 Unity가 모든 소리를 멈춥니다.
+        private void RestoreAfterAudioReset(bool isDeviceChanged)
+        {
+            if (_voices == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                _voices[i].Entry = null;
+            }
+
+            PlayStoppedMusic();
+        }
+
+        private void PlayStoppedMusic()
+        {
+            for (int i = 0; i < _music.Length; i++)
+            {
+                if (_music[i].Entry == null || _music[i].Source.isPlaying)
+                {
+                    continue;
+                }
+
+                if (_music[i].Target > 0f)
+                {
+                    _music[i].Source.Play();
+                }
+                else
+                {
+                    // 줄어들던 곡은 처음부터 되살리지 않고 끝냅니다.
+                    _music[i].Level = 0f;
+                    StopIfSilent(i);
+                }
             }
         }
 
@@ -352,20 +408,21 @@ namespace UniCore.Sound
             _voices = new Voice[Mathf.Max(1, _effectVoiceCount)];
             for (int i = 0; i < _voices.Length; i++)
             {
-                _voices[i].Source = CreateSource(false);
+                _voices[i].Source = CreateSource(false, _effectOutput);
             }
 
             for (int i = 0; i < _music.Length; i++)
             {
-                _music[i].Source = CreateSource(true);
+                _music[i].Source = CreateSource(true, _musicOutput);
             }
         }
 
-        private AudioSource CreateSource(bool isLoop)
+        private AudioSource CreateSource(bool isLoop, AudioMixerGroup output)
         {
             AudioSource source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.loop = isLoop;
+            source.outputAudioMixerGroup = output;
             // 켜진 오브젝트에 붙이면 끝날 때까지 재생 중으로 보일 수 있습니다.
             source.Stop();
             return source;

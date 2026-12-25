@@ -35,6 +35,14 @@ public class Title : MonoBehaviour
 }
 ```
 
+## AudioMixer에 연결하기
+
+`SoundPlayer`의 Effect Output, Music Output에 AudioMixer 그룹을 넣으면 효과음과 배경음이 그 그룹으로 나갑니다. 비우면 `AudioListener`로 바로 나갑니다. 처음 소리를 낼 때 적용하므로 실행 중에 바꿔 끼우지 않습니다. 스냅샷, 덕킹, 그룹 음량은 AudioMixer에서 다룹니다. 그룹 음량은 `MusicVolume`, `EffectVolume`과 곱해집니다.
+
+## 주의
+
+- 이어폰을 뽑는 등 출력 장치가 바뀌면(`AudioSettings.OnAudioConfigurationChanged`) 배경음은 처음부터 다시 틉니다. 줄어들던 곡은 다시 틀지 않고 끝냅니다. 그때 나던 효과음은 다시 내지 않습니다. 코드에서 `AudioClip.Create`로 만든 클립은 오디오를 다시 켠 뒤 재생되지 않으므로 새로 만들어야 합니다.
+- 배경음의 `AudioSource`를 밖에서 멈췄으면 같은 이름으로 `PlayMusic`을 다시 불러 틉니다.
 - 음량은 게임에서 저장합니다. 최종 음량은 항목 음량 × `MusicVolume` 또는 `EffectVolume`입니다.
 - 효과음 자리(기본 8)가 다 차면 가장 오래된 소리를 바꿉니다.
 - 한 프레임에 같은 효과음을 여러 번 부르면 겹쳐서 크게 들립니다. 동시 재생 수를 1로 두면 하나만 남습니다.

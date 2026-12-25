@@ -1,14 +1,16 @@
 using System;
+using UniCore.Pooling;
 using UnityEngine;
 
 namespace UniCore.Sprites
 {
     /// <summary>
     /// SpriteClipSet의 동작을 SpriteRenderer에 재생합니다.
+    /// PrefabPool로 다시 꺼내거나 끝난 시작 동작을 다시 켜면 시작 동작을 처음부터 재생합니다.
     /// </summary>
     [AddComponentMenu("UniCore/Sprites/SpriteClipPlayer")]
     [RequireComponent(typeof(SpriteRenderer))]
-    public sealed class SpriteClipPlayer : MonoBehaviour
+    public sealed class SpriteClipPlayer : MonoBehaviour, IPoolable
     {
         [Tooltip("재생할 동작 묶음.")]
         [SerializeField] private SpriteClipSet _clipSet;
@@ -22,6 +24,8 @@ namespace UniCore.Sprites
         private double _timeSeconds;
         private int _frame;
         private bool _isPlaying;
+        private bool _isRestartNeeded;
+        private bool _isStartPending;
 
         /// <summary>재생할 동작 묶음입니다. 다른 묶음으로 바꾸면 Finished 없이 멈추고 Current를 비웁니다.</summary>
         public SpriteClipSet ClipSet
@@ -37,11 +41,12 @@ namespace UniCore.Sprites
                 _clipSet = value;
                 _clip = null;
                 _isPlaying = false;
+                _isRestartNeeded = false;
                 Current = null;
             }
         }
 
-        /// <summary>마지막으로 재생을 시작한 동작 이름입니다. 재생한 적이 없으면 null입니다.</summary>
+        /// <summary>마지막으로 재생을 시작한 동작 이름입니다. 재생한 적이 없거나 풀에 돌려줬으면 null입니다.</summary>
         public string Current { get; private set; }
 
         /// <summary>반복하지 않는 동작이 끝나면 그 이름으로 한 번 알립니다.</summary>
@@ -76,6 +81,7 @@ namespace UniCore.Sprites
             Current = clipName;
             _timeSeconds = 0;
             _isPlaying = true;
+            _isRestartNeeded = false;
             Show(0);
         }
 
@@ -123,6 +129,8 @@ namespace UniCore.Sprites
             if (!_clip.IsLooping && position >= count)
             {
                 _isPlaying = false;
+                // 시작 동작만 다시 틉니다. 쓰러진 자세처럼 끝에 머물러야 하는 다른 동작은 그대로 둡니다.
+                _isRestartNeeded = Current == _startClip;
                 Show(count - 1);
                 // 처리기가 Play를 부를 수 있으므로 알림은 마지막에 보냅니다.
                 Finished?.Invoke(Current);
@@ -136,17 +144,50 @@ namespace UniCore.Sprites
             }
         }
 
+        void IPoolable.OnTaken()
+        {
+        }
+
+        void IPoolable.OnReturned()
+        {
+            _isPlaying = false;
+            _isRestartNeeded = true;
+            Current = null;
+        }
+
+        // OnTaken보다 먼저 불려서, 게임이 OnTaken에서 고른 동작이 남습니다.
+        internal void OnEnable()
+        {
+            if (_isRestartNeeded && !string.IsNullOrEmpty(_startClip))
+            {
+                // 처음 생길 때의 Start처럼, OnTaken에서 ClipSet을 바꾸면 첫 Update에서 새 묶음으로 틉니다.
+                _isStartPending = true;
+                Play(_startClip);
+            }
+        }
+
         internal void Start()
+        {
+            PlayStartClipIfIdle();
+        }
+
+        internal void Update()
+        {
+            if (_isStartPending)
+            {
+                _isStartPending = false;
+                PlayStartClipIfIdle();
+            }
+
+            Tick(SelectDelta(Time.deltaTime, Time.unscaledDeltaTime));
+        }
+
+        private void PlayStartClipIfIdle()
         {
             if (Current == null && !string.IsNullOrEmpty(_startClip))
             {
                 Play(_startClip);
             }
-        }
-
-        internal void Update()
-        {
-            Tick(SelectDelta(Time.deltaTime, Time.unscaledDeltaTime));
         }
 
         internal float SelectDelta(float deltaTime, float unscaledDeltaTime)

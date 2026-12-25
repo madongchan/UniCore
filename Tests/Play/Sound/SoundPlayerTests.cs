@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.TestTools;
 using UnityEngine.TestTools.Constraints;
 using Is = UnityEngine.TestTools.Constraints.Is;
@@ -139,6 +140,144 @@ namespace UniCore.Sound
             CollectionAssert.AreEqual(new[] { "b" }, Playing(true));
             Assert.AreEqual(1f, Source("b").volume, 0.001f);
         }
+
+        [Test]
+        public void PlayMusic_SameAfterStoppedOutside_PlaysAgain()
+        {
+            _player.PlayMusic("a", 0f);
+            Source("a").Stop();
+
+            _player.PlayMusic("a", 0f);
+
+            CollectionAssert.AreEqual(new[] { "a" }, Playing(true));
+        }
+
+        [UnityTest]
+        public IEnumerator PlayMusic_SameWhilePaused_DoesNotRestart()
+        {
+            _player.PlayMusic("a", 0f);
+            AudioSource source = Source("a");
+            source.timeSamples = 44100 * 5;
+            yield return null;
+            AudioListener.pause = true;
+
+            _player.PlayMusic("a", 0f);
+
+            Assert.That(source.timeSamples, NUnit.Framework.Is.GreaterThanOrEqualTo(44100 * 5));
+        }
+
+#if UNITY_EDITOR
+        // AudioClip.Create로 만든 클립은 오디오를 다시 켜면 재생할 수 없어, 게임처럼 가져온 파일로 확인합니다.
+        [UnityTest]
+        public IEnumerator AudioDeviceReset_MusicPlaysAgain()
+        {
+            const string path = "Assets/UniCoreSoundTest.wav";
+            System.IO.File.WriteAllBytes(path, SilentWav(44100 * 10));
+            UnityEditor.AssetDatabase.ImportAsset(path);
+            try
+            {
+                var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                _settings.Entries.Add(new SoundEntry { Name = "file", Clip = clip });
+                _player.PlayMusic("file", 0f);
+                _player.PlayEffect("b");
+
+                AudioSettings.Reset(AudioSettings.GetConfiguration());
+                yield return null;
+                yield return null;
+
+                CollectionAssert.AreEqual(new[] { clip.name }, Playing(true));
+                CollectionAssert.IsEmpty(Playing(false));
+            }
+            finally
+            {
+                UnityEditor.AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AudioDeviceReset_FadingOutMusicEnds([Values] bool isStop)
+        {
+            string[] paths = { "Assets/UniCoreFadeOut.wav", "Assets/UniCoreFadeIn.wav" };
+            try
+            {
+                foreach (string path in paths)
+                {
+                    System.IO.File.WriteAllBytes(path, SilentWav(44100 * 10));
+                    UnityEditor.AssetDatabase.ImportAsset(path);
+                    var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                    _settings.Entries.Add(new SoundEntry { Name = clip.name, Clip = clip });
+                }
+
+                _player.PlayMusic("UniCoreFadeOut", 0f);
+                if (isStop)
+                {
+                    _player.StopMusic(30f);
+                }
+                else
+                {
+                    _player.PlayMusic("UniCoreFadeIn", 30f);
+                }
+
+                AudioSettings.Reset(AudioSettings.GetConfiguration());
+                yield return null;
+
+                string[] expected = isStop ? new string[0] : new[] { "UniCoreFadeIn" };
+                CollectionAssert.AreEqual(expected, Playing(true));
+            }
+            finally
+            {
+                foreach (string path in paths)
+                {
+                    UnityEditor.AssetDatabase.DeleteAsset(path);
+                }
+            }
+        }
+
+        private static byte[] SilentWav(int samples)
+        {
+            var stream = new System.IO.MemoryStream();
+            var writer = new System.IO.BinaryWriter(stream);
+            writer.Write("RIFF".ToCharArray());
+            writer.Write(36 + samples * 2);
+            writer.Write("WAVEfmt ".ToCharArray());
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(44100);
+            writer.Write(44100 * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write("data".ToCharArray());
+            writer.Write(samples * 2);
+            writer.Write(new byte[samples * 2]);
+            return stream.ToArray();
+        }
+#endif
+
+#if UNITY_EDITOR
+        [Test]
+        public void OutputGroups_AppliedToSources()
+        {
+            const string path = "Assets/UniCoreSoundTest.mixer";
+            Type controller = Type.GetType("UnityEditor.Audio.AudioMixerController, UnityEditor");
+            var mixer = (AudioMixer)controller.GetMethod("CreateMixerControllerAtPath").Invoke(null, new object[] { path });
+            try
+            {
+                AudioMixerGroup group = mixer.FindMatchingGroups("Master")[0];
+                _player.EffectOutput = group;
+
+                _player.PlayEffect("a");
+                _player.PlayMusic("b", 0f);
+
+                Assert.AreSame(group, Source("a").outputAudioMixerGroup);
+                Assert.IsNull(Source("b").outputAudioMixerGroup);
+            }
+            finally
+            {
+                UnityEditor.AssetDatabase.DeleteAsset(path);
+            }
+        }
+#endif
 
         [Test]
         public void PlayMusic_Same_DoesNothing()

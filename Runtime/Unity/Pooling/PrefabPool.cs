@@ -50,13 +50,7 @@ namespace UniCore.Pooling
             _prefab = prefab;
             _parent = parent;
             _maxInactiveCount = maxInactiveCount;
-            for (int i = 0; i < prewarmCount; i++)
-            {
-                Item item = Create();
-                item.IsReturnRequested = false;
-                item.GameObject.SetActive(false);
-                _inactive.Add(item);
-            }
+            Prewarm(prewarmCount);
         }
 
         /// <summary>꺼내 쓰고 있는 수.</summary>
@@ -87,14 +81,49 @@ namespace UniCore.Pooling
             }
         }
 
-        /// <summary>켜진 오브젝트를 꺼냅니다. OnEnable이나 OnTaken에서 바로 돌려주면 InvalidOperationException.</summary>
-        public T Get()
+        /// <summary>
+        /// count개를 꺼 둔 채로 더 만듭니다. 쉬는 수가 maxInactiveCount에 차면 멈춥니다.
+        /// 많이 만들 때는 코루틴에서 나눠 부르면 한 프레임이 끊기지 않습니다.
+        /// </summary>
+        public void Prewarm(int count)
         {
-            if (_isDisposed)
+            ThrowIfDisposed();
+            if (count < 0)
             {
-                throw new ObjectDisposedException(nameof(PrefabPool<T>));
+                throw new ArgumentOutOfRangeException(nameof(count), "0 이상이어야 합니다.");
             }
 
+            for (int i = Math.Min(count, _maxInactiveCount - InactiveCount); i > 0; i--)
+            {
+                Item item = Create(null);
+                item.IsReturnRequested = false;
+                item.GameObject.SetActive(false);
+                _inactive.Add(item);
+            }
+        }
+
+        /// <summary>
+        /// 켜진 오브젝트를 꺼냅니다. 위치와 회전은 마지막으로 돌려줄 때 그대로입니다.
+        /// OnEnable이나 OnTaken에서 바로 돌려주면 InvalidOperationException.
+        /// OnTaken이 예외를 던지면 그 오브젝트를 없애고 예외를 그대로 던집니다.
+        /// </summary>
+        public T Get()
+        {
+            return Take(null);
+        }
+
+        /// <summary>
+        /// 월드 위치와 회전을 먼저 정한 뒤에 켜서 꺼냅니다. OnEnable, 파티클, 트레일이 처음부터 그 자리를 봅니다.
+        /// 나머지는 Get()과 같습니다.
+        /// </summary>
+        public T Get(Vector3 position, Quaternion rotation)
+        {
+            return Take(new Pose(position, rotation));
+        }
+
+        private T Take(Pose? pose)
+        {
+            ThrowIfDisposed();
             Item item = null;
             while (item == null && _inactive.Count > 0)
             {
@@ -107,6 +136,10 @@ namespace UniCore.Pooling
                 else
                 {
                     item = last;
+                    if (pose.HasValue)
+                    {
+                        item.Instance.transform.SetPositionAndRotation(pose.Value.position, pose.Value.rotation);
+                    }
                 }
             }
 
@@ -119,7 +152,7 @@ namespace UniCore.Pooling
                     _pruneAt = Math.Max(16, _active.Count * 2);
                 }
 
-                item = Create();
+                item = Create(pose);
             }
 
             item.ActiveIndex = _active.Count;
@@ -145,6 +178,11 @@ namespace UniCore.Pooling
                     item.IsReturnRequested = false;
                     Return(item.Instance);
                 }
+                else if (!_isDisposed && item.ActiveIndex >= 0)
+                {
+                    // 호출한 쪽은 참조를 받지 못해 돌려줄 수 없으므로 없앱니다.
+                    Forget(item);
+                }
 
                 throw;
             }
@@ -160,7 +198,10 @@ namespace UniCore.Pooling
             return item.Instance;
         }
 
-        /// <summary>돌려줍니다. 두 번 돌려주거나 이 풀의 것이 아니면 InvalidOperationException.</summary>
+        /// <summary>
+        /// 돌려줍니다. 두 번 돌려주거나 이 풀의 것이 아니면 InvalidOperationException.
+        /// OnReturned가 던진 예외는 콘솔에 남기고 나머지 알림과 반납을 마칩니다.
+        /// </summary>
         public void Return(T instance)
         {
             if ((object)instance == null)
@@ -209,20 +250,26 @@ namespace UniCore.Pooling
             }
 
             RemoveActive(item);
-            try
+            NotifyReturned(item);
+            // 알림을 마친 뒤에 넣어야 OnReturned 안의 Get이 자기 자신을 받지 않습니다.
+            Keep(item);
+        }
+
+        private static void NotifyReturned(Item item)
+        {
+            for (int i = 0; i < item.Poolables.Length; i++)
             {
-                for (int i = 0; i < item.Poolables.Length; i++)
+                try
                 {
                     if (IsAlive(item.Poolables[i]))
                     {
                         item.Poolables[i].OnReturned();
                     }
                 }
-            }
-            finally
-            {
-                // 알림을 마친 뒤에 넣어야 OnReturned 안의 Get이 자기 자신을 받지 않습니다.
-                Keep(item);
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                }
             }
         }
 
@@ -258,7 +305,15 @@ namespace UniCore.Pooling
             _inactive.Clear();
         }
 
-        private Item Create()
+        private void ThrowIfDisposed()
+        {
+            if (_isDisposed)
+            {
+                throw new ObjectDisposedException(nameof(PrefabPool<T>));
+            }
+        }
+
+        private Item Create(Pose? pose)
         {
             if (_prefab == null)
             {
@@ -270,7 +325,7 @@ namespace UniCore.Pooling
             _isCreating = true;
             try
             {
-                instance = Object.Instantiate(_prefab, _parent != null ? _parent : null);
+                instance = Instantiate(pose);
             }
             finally
             {
@@ -298,6 +353,14 @@ namespace UniCore.Pooling
             }
 
             return item;
+        }
+
+        private T Instantiate(Pose? pose)
+        {
+            Transform parent = _parent != null ? _parent : null;
+            return pose.HasValue
+                ? Object.Instantiate(_prefab, pose.Value.position, pose.Value.rotation, parent)
+                : Object.Instantiate(_prefab, parent);
         }
 
         private void Keep(Item item)

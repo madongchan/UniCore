@@ -53,10 +53,12 @@ namespace UniCore.Tests.Ads
         }
 
         [Test]
-        public void CloseWithoutReward_ClosedAfterOneSecond()
+        public void CloseWithoutReward_ClosedOnSecondTickAfterOneSecond()
         {
             _ad.OnClosed(10);
             _ad.Tick(10.9);
+            AssertPending();
+            _ad.Tick(11.0);
             AssertPending();
             _ad.Tick(11.0);
             AssertSettledOnce(AdOutcome.Closed);
@@ -65,10 +67,21 @@ namespace UniCore.Tests.Ads
         }
 
         [Test]
+        public void LongFrame_RewardDispatchedAfterTick_StillRewarded()
+        {
+            _ad.OnClosed(10);
+            _ad.Tick(10.02);
+            _ad.Tick(13);
+            _ad.OnRewardEarned();
+            AssertSettledOnce(AdOutcome.Rewarded);
+        }
+
+        [Test]
         public void RepeatedClose_DoesNotPostpone()
         {
             _ad.OnClosed(10);
             _ad.OnClosed(10.9);
+            _ad.Tick(11.0);
             _ad.Tick(11.0);
             AssertSettledOnce(AdOutcome.Closed);
         }
@@ -134,6 +147,32 @@ namespace UniCore.Tests.Ads
             ad.OnFailed();
             ad.Tick(10);
             Assert.That(calls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ThrowingHandler_OthersStillCalled()
+        {
+            bool isPaused = true;
+            var ad = new RewardedAdSettlement();
+            ad.Settled += _ => throw new InvalidOperationException("first");
+            ad.Settled += _ => isPaused = false;
+
+            ad.OnRewardEarned();
+
+            Assert.That(() => ad.OnClosed(1), Throws.InvalidOperationException.With.Message.EqualTo("first"));
+            Assert.That(isPaused, Is.False);
+        }
+
+        [Test]
+        public void SeveralThrowingHandlers_AllReported()
+        {
+            var ad = new RewardedAdSettlement();
+            ad.Settled += _ => throw new InvalidOperationException("first");
+            ad.Settled += _ => throw new ArgumentException("second");
+
+            var thrown = Assert.Throws<AggregateException>(() => ad.OnFailed());
+
+            Assert.That(thrown.InnerExceptions.Count, Is.EqualTo(2));
         }
 
         [Test]

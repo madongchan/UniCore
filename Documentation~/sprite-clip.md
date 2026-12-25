@@ -35,7 +35,36 @@ public class Hero : MonoBehaviour
 - 반복하지 않는 동작은 끝나면 마지막 프레임에 멈추고 `Finished`를 한 번 알립니다.
 - 없는 이름, 빈 프레임, 0 이하의 초당 프레임 수는 `Play`에서 예외가 납니다. 없는 이름이면 있는 이름들을 함께 알려 줍니다.
 - 재생 중에 프레임이 비거나 초당 프레임 수가 0 이하가 되면 오류를 한 번 남기고 멈춥니다.
-- 껐다 켜면 하던 동작을 이어서 합니다. 풀에서 다시 쓰는 오브젝트는 `Play(이름, true)`로 처음부터 보여 줍니다.
+- 재생 중에 껐다 켜면 하던 동작을 이어서 합니다. 시작 동작이 끝까지 재생된 뒤 껐다 켜면 처음부터 다시 재생합니다. 다른 동작이 끝난 상태는 그대로 둡니다.
+- `PrefabPool<T>`의 `T`와 같은 게임 오브젝트에 붙어 있으면, 돌려줄 때 `Current`를 비우고 다음에 꺼낼 때 시작 동작을 처음부터 재생합니다. 그래서 한 번 터지고 돌아가는 효과를 그대로 다시 쓸 수 있습니다. 시작 동작이 없으면 `OnTaken`이나 꺼낸 뒤에 `Play`를 부릅니다. 자식 오브젝트의 플레이어는 돌려준 알림을 받지 못하므로, 재생 중에 돌려줬으면 이어서 재생합니다. 처음부터 보여 주려면 `Play(이름, true)`를 씁니다.
+
+```csharp
+using UniCore.Pooling;
+using UniCore.Sprites;
+using UnityEngine;
+
+public class Explosions : MonoBehaviour
+{
+    [SerializeField] private SpriteClipPlayer _prefab; // Start Clip: boom (반복 끔)
+    private PrefabPool<SpriteClipPlayer> _pool;
+
+    private void Awake() => _pool = new PrefabPool<SpriteClipPlayer>(_prefab, transform);
+
+    public void Show(Vector3 position)
+    {
+        SpriteClipPlayer effect = _pool.Get(position, Quaternion.identity);
+        effect.Finished += Release;
+
+        void Release(string _)
+        {
+            effect.Finished -= Release;
+            _pool.Return(effect);
+        }
+    }
+
+    private void OnDestroy() => _pool.Dispose();
+}
+```
 
 실행 중에 만드는 캐릭터는 `SpriteClipSet.Create`로 묶음을 만들어 `ClipSet`에 넣습니다.
 
