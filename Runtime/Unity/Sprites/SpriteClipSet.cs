@@ -10,6 +10,7 @@ namespace UniCore.Sprites
     [CreateAssetMenu(menuName = "UniCore/SpriteClipSet")]
     public sealed class SpriteClipSet : ScriptableObject
     {
+        [Tooltip("동작 목록. 이름이 같으면 앞의 것을 씁니다.")]
         [SerializeField] private SpriteClip[] _clips = new SpriteClip[0];
 
         /// <summary>코드에서 묶음을 만듭니다. 목록은 복사합니다. 다 쓴 묶음은 만든 쪽에서 Destroy하세요.</summary>
@@ -59,7 +60,8 @@ namespace UniCore.Sprites
                 }
             }
 
-            throw new KeyNotFoundException($"No clip '{name}' in SpriteClipSet '{this.name}'.");
+            string names = string.Join(", ", Array.ConvertAll(_clips, clip => clip?.Name));
+            throw new KeyNotFoundException($"No clip '{name}' in SpriteClipSet '{this.name}'. Clips: {names}");
         }
 
     }

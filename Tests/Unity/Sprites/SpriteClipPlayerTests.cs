@@ -307,5 +307,24 @@ namespace UniCore.Unity.Tests.Sprites
             _player.Tick(0.1f);
             Assert.That(() => _player.Tick(0.1f), Is.Not.AllocatingGCMemory());
         }
+
+        [Test]
+        public void Find_UnknownName_ListsClipNames()
+        {
+            Assert.That(() => _set.Find("wlak"), Throws.TypeOf<KeyNotFoundException>().With.Message.Contains("walk, hit"));
+        }
+
+        [Test]
+        public void Play_Restart_StartsCurrentClipAgain()
+        {
+            _player.Play("walk");
+            _player.Tick(0.25f);
+            _player.Play("walk", false);
+            Assert.AreSame(_frames[2], _renderer.sprite);
+
+            _player.Play("walk", true);
+
+            Assert.AreSame(_frames[0], _renderer.sprite);
+        }
     }
 }

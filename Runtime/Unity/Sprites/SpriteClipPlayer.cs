@@ -10,8 +10,11 @@ namespace UniCore.Sprites
     [RequireComponent(typeof(SpriteRenderer))]
     public sealed class SpriteClipPlayer : MonoBehaviour
     {
+        [Tooltip("재생할 동작 묶음.")]
         [SerializeField] private SpriteClipSet _clipSet;
+        [Tooltip("켜지면 재생할 동작 이름. 비우면 Play를 부를 때까지 기다립니다.")]
         [SerializeField] private string _startClip;
+        [Tooltip("켜면 timeScale을 무시합니다. 일시정지 화면의 애니메이션에 씁니다.")]
         [SerializeField] private bool _isUnscaled;
 
         private SpriteRenderer _renderer;
@@ -74,6 +77,17 @@ namespace UniCore.Sprites
             _timeSeconds = 0;
             _isPlaying = true;
             Show(0);
+        }
+
+        /// <summary>isRestart가 true면 이미 재생 중인 동작도 처음부터 다시 재생합니다.</summary>
+        public void Play(string clipName, bool isRestart)
+        {
+            if (isRestart && clipName == Current)
+            {
+                _isPlaying = false;
+            }
+
+            Play(clipName);
         }
 
         /// <summary>시간을 흘려보냅니다. Update가 부릅니다.</summary>
