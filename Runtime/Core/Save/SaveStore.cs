@@ -26,6 +26,9 @@ namespace UniCore.Save
 
         private bool _loaded;
         private bool _readOnly;
+        private bool _loading;
+        private bool _reentered;
+        private bool _writing;
         private bool _hasDeadline;
         private double _deadline;
 
@@ -92,14 +95,24 @@ namespace UniCore.Save
 
         public bool IsDirty { get; private set; }
 
-        /// <summary>마지막 쓰기가 실패한 원인. 쓰기에 성공하면 null이 됩니다.</summary>
+        /// <summary>
+        /// 마지막 쓰기가 실패한 원인. 쓰기에 성공하면 null이 됩니다. TooNew로 불러왔다면 쓰지 않는 이유가 들어 있습니다.
+        /// </summary>
         public Exception LastError { get; private set; }
 
         /// <summary>
         /// 파일을 읽어 Data를 채웁니다. 파일을 읽을 수 없으면 예외를 던지며, 다시 성공할 때까지 아무것도 쓰지 않습니다.
+        /// TooNew면 게임 진행을 막고 업데이트를 안내하세요. 아무것도 저장되지 않습니다.
+        /// Deserialize, Migrations, IsValid, CreateDefault 안에서 이 저장소를 부르면 InvalidOperationException입니다.
         /// </summary>
         public SaveLoadStatus Load()
         {
+            ThrowIfLoading();
+            if (_writing)
+            {
+                throw new InvalidOperationException("쓰는 도중에는 불러올 수 없습니다.");
+            }
+
             // 다시 불러오면 Data가 바뀌므로 저장 안 된 변경을 먼저 남깁니다.
             if (_loaded && !_readOnly && IsDirty && !Flush())
             {
@@ -107,11 +120,26 @@ namespace UniCore.Save
             }
 
             _loaded = false;
-            SaveLoadStatus status = ReadFiles(out T data, out bool needsWrite);
+            _loading = true;
+            _reentered = false;
+            SaveLoadStatus status;
+            T data;
+            bool needsWrite;
+            try
+            {
+                status = ReadFiles(out data, out needsWrite);
+            }
+            finally
+            {
+                _loading = false;
+            }
+
             Data = data;
             IsDirty = needsWrite;
-            LastError = null;
             _readOnly = status == SaveLoadStatus.TooNew;
+            LastError = _readOnly
+                ? new InvalidOperationException("더 새 버전에서 만든 저장이라 쓰지 않습니다. 앱을 업데이트해야 합니다.")
+                : null;
             _hasDeadline = false;
             _loaded = true;
             return status;
@@ -120,6 +148,7 @@ namespace UniCore.Save
         /// <summary>Data를 바꾼 뒤 부르세요.</summary>
         public void MarkDirty()
         {
+            ThrowIfLoading();
             ThrowIfNotLoaded();
             IsDirty = true;
         }
@@ -127,7 +156,7 @@ namespace UniCore.Save
         /// <summary>변경을 처음 본 Tick에서 DelaySeconds가 지나면 씁니다.</summary>
         public void Tick(double now)
         {
-            if (!_loaded || _readOnly || !IsDirty)
+            if (!_loaded || _readOnly || _writing || !IsDirty)
             {
                 return;
             }
@@ -146,16 +175,44 @@ namespace UniCore.Save
             }
         }
 
-        /// <summary>변경이 있으면 바로 씁니다. 저장 안 된 것이 없으면 true입니다.</summary>
+        /// <summary>
+        /// 변경이 있으면 바로 씁니다. 저장 안 된 것이 없으면 true입니다.
+        /// 쓰는 도중에 다시 부르면 쓰지 않고 false입니다.
+        /// </summary>
         public bool Flush()
         {
+            ThrowIfLoading();
             ThrowIfNotLoaded();
-            if (_readOnly)
+            if (_readOnly || _writing)
             {
                 return false;
             }
 
-            return !IsDirty || Write();
+            // 쓰는 도중에 MarkDirty가 불렸다면 아직 남은 것이 있습니다.
+            return !IsDirty || (Write() && !IsDirty);
+        }
+
+        private void ThrowIfLoading()
+        {
+            if (_loading)
+            {
+                // 호출한 쪽이 예외를 삼켜도 Load가 알 수 있게 남깁니다.
+                _reentered = true;
+                ThrowReentered();
+            }
+        }
+
+        private void ThrowIfReentered()
+        {
+            if (_reentered)
+            {
+                ThrowReentered();
+            }
+        }
+
+        private static void ThrowReentered()
+        {
+            throw new InvalidOperationException("Load 도중에는 같은 저장소를 부를 수 없습니다.");
         }
 
         private void ThrowIfNotLoaded()
@@ -169,8 +226,17 @@ namespace UniCore.Save
         private bool Write()
         {
             _hasDeadline = false;
+            _writing = true;
+
+            // 직렬화보다 먼저 내려야 쓰는 도중의 MarkDirty가 남습니다.
+            IsDirty = false;
             try
             {
+                if (_isValid != null && !_isValid(Data))
+                {
+                    throw new InvalidOperationException("IsValid를 통과하지 못한 데이터라 쓰지 않았습니다.");
+                }
+
                 byte[] bytes = SaveFileFormat.Encode(_version, _serializer.Serialize(Data));
                 Directory.CreateDirectory(_folder);
                 using (var stream = new FileStream(_tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -190,11 +256,15 @@ namespace UniCore.Save
             }
             catch (Exception exception)
             {
+                IsDirty = true;
                 LastError = exception;
                 return false;
             }
+            finally
+            {
+                _writing = false;
+            }
 
-            IsDirty = false;
             LastError = null;
             return true;
         }
@@ -235,10 +305,12 @@ namespace UniCore.Save
             else
             {
                 data = CreateDefaultData();
-                status = mainState == SaveFileState.Missing && backupState == SaveFileState.Missing
+                status = mainState == SaveFileState.Missing && backupState == SaveFileState.Missing && !HasCorruptFile()
                     ? SaveLoadStatus.New
                     : SaveLoadStatus.Lost;
             }
+
+            ThrowIfReentered();
 
             // 더 오래된 백업을 먼저 옮겨야 본 파일이 더 오래 남습니다.
             if (backupState == SaveFileState.Bad)
@@ -285,9 +357,10 @@ namespace UniCore.Save
                 return SaveFileState.Missing;
             }
 
-            if (!SaveFileFormat.TryDecode(file, out int version, out string payload))
+            SaveFileState decoded = SaveFileFormat.Decode(file, out int version, out string payload);
+            if (decoded != SaveFileState.Good)
             {
-                return SaveFileState.Bad;
+                return decoded;
             }
 
             if (version > _version)
@@ -306,12 +379,17 @@ namespace UniCore.Save
                 if (data == null || (_isValid != null && !_isValid(data)))
                 {
                     data = null;
-                    return SaveFileState.Bad;
                 }
             }
             catch (Exception)
             {
                 data = null;
+            }
+
+            // 다시 부른 것은 파일이 깨진 것이 아니라 코드 오류입니다.
+            ThrowIfReentered();
+            if (data == null)
+            {
                 return SaveFileState.Bad;
             }
 
@@ -319,27 +397,48 @@ namespace UniCore.Save
             return SaveFileState.Good;
         }
 
+        private bool HasCorruptFile()
+        {
+            for (int number = 1; number <= CorruptFilesKept; number++)
+            {
+                if (File.Exists(CorruptPath(number)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void SetAside(string path)
         {
-            int number = 1;
-            while (number <= CorruptFilesKept && File.Exists(CorruptPath(number)))
+            // 빈 번호를 먼저 당겨야 새 파일이 늘 가장 큰 번호가 됩니다.
+            int next = 1;
+            for (int number = 1; number <= CorruptFilesKept; number++)
             {
-                number++;
+                if (File.Exists(CorruptPath(number)))
+                {
+                    if (number != next)
+                    {
+                        File.Move(CorruptPath(number), CorruptPath(next));
+                    }
+
+                    next++;
+                }
             }
 
-            if (number > CorruptFilesKept)
+            if (next > CorruptFilesKept)
             {
-                // 1번이 가장 오래된 것이 되도록 번호를 당깁니다.
                 File.Delete(CorruptPath(1));
-                for (int i = 2; i <= CorruptFilesKept; i++)
+                for (int number = 2; number <= CorruptFilesKept; number++)
                 {
-                    File.Move(CorruptPath(i), CorruptPath(i - 1));
+                    File.Move(CorruptPath(number), CorruptPath(number - 1));
                 }
 
-                number = CorruptFilesKept;
+                next = CorruptFilesKept;
             }
 
-            File.Move(path, CorruptPath(number));
+            File.Move(path, CorruptPath(next));
         }
 
         private string CorruptPath(int number)

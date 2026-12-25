@@ -136,13 +136,130 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
-        public void CorruptFiles_UseFirstFreeNumber()
+        public void CorruptFiles_GapIsClosedSoNewestIsHighest()
         {
             Put(Corrupt(2), "old");
             Put(Main, "bad");
             Store().Load();
-            Assert.That(Read(Corrupt(1)), Is.EqualTo("bad"));
-            Assert.That(Read(Corrupt(2)), Is.EqualTo("old"));
+            Assert.That(Read(Corrupt(1)), Is.EqualTo("old"));
+            Assert.That(Read(Corrupt(2)), Is.EqualTo("bad"));
+        }
+
+        [Test]
+        public void CorruptFiles_GapThenFull_DropsOldest()
+        {
+            Put(Corrupt(1), "oldest");
+            Put(Corrupt(3), "middle");
+            Put(Main, "bad 1");
+            Store().Load();
+            Assert.That(Read(Corrupt(3)), Is.EqualTo("bad 1"));
+            Put(Main, "bad 2");
+            Store().Load();
+            Assert.That(Read(Corrupt(1)), Is.EqualTo("middle"));
+            Assert.That(Read(Corrupt(2)), Is.EqualTo("bad 1"));
+            Assert.That(Read(Corrupt(3)), Is.EqualTo("bad 2"));
+        }
+
+        [Test]
+        public void Lost_RepeatsUntilASaveSucceeds()
+        {
+            Put(Main, "bad");
+            Assert.That(Store().Load(), Is.EqualTo(SaveLoadStatus.Lost));
+            var store = Store();
+            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.Lost));
+            Assert.That(store.Data.Name, Is.EqualTo("default"));
+            Assert.That(Store().Load(), Is.EqualTo(SaveLoadStatus.Lost));
+            store.MarkDirty();
+            Assert.That(store.Flush(), Is.True);
+            Assert.That(Store().Load(), Is.EqualTo(SaveLoadStatus.Loaded));
+        }
+
+        [TestCase("UNICORE 2 1 abc\npayload")]
+        [TestCase("UNICORE 2")]
+        [TestCase("UNICORE 15 something else\r\nx")]
+        public void NewerFileFormat_IsTooNew(string text)
+        {
+            Put(Main, text);
+            Put(Bak, FileText("5|bak"));
+            var store = Store();
+            Assert.That(store.Load(), Is.EqualTo(SaveLoadStatus.TooNew));
+            Assert.That(store.Flush(), Is.False);
+            Assert.That(Read(Main), Is.EqualTo(text));
+            Assert.That(Files(), Is.EqualTo(new[] { "game.sav", "game.sav.bak" }));
+        }
+
+        [TestCase("UNICORE 0 1 abc\nx")]
+        [TestCase("UNICORE -2 1 abc\nx")]
+        [TestCase("UNICORE two 1 abc\nx")]
+        [TestCase("OTHER 2 1 abc\nx")]
+        public void BadFileFormatNumber_IsBad(string text)
+        {
+            Put(Main, text);
+            Put(Bak, FileText("5|bak"));
+            Assert.That(Store().Load(), Is.EqualTo(SaveLoadStatus.RecoveredFromBackup));
+            Assert.That(Read(Corrupt(1)), Is.EqualTo(text));
+        }
+
+        [TestCase("valid", "MarkDirty")]
+        [TestCase("valid", "Flush")]
+        [TestCase("valid", "Load")]
+        [TestCase("migration", "MarkDirty")]
+        [TestCase("deserialize", "Flush")]
+        [TestCase("swallowed", "MarkDirty")]
+        public void CallingStoreDuringLoad_ThrowsAndRenamesNothing(string from, string call)
+        {
+            Put(Main, FileText("1|main"));
+            Put(Bak, FileText("2|bak"));
+            SaveStore<TestData> store = null;
+            Action reenter = () =>
+            {
+                if (call == "MarkDirty")
+                {
+                    store.MarkDirty();
+                }
+                else if (call == "Flush")
+                {
+                    store.Flush();
+                }
+                else
+                {
+                    store.Load();
+                }
+            };
+
+            var options = Options(from == "migration" ? 2 : 1);
+            if (from == "migration")
+            {
+                options.Migrations = new Dictionary<int, Func<string, string>>
+                {
+                    { 1, text => { reenter(); return text; } }
+                };
+            }
+            else if (from == "deserialize")
+            {
+                Serializer.OnDeserialize = reenter;
+            }
+            else
+            {
+                options.IsValid = data =>
+                {
+                    try
+                    {
+                        reenter();
+                    }
+                    catch (InvalidOperationException) when (from == "swallowed")
+                    {
+                    }
+
+                    return true;
+                };
+            }
+
+            store = new SaveStore<TestData>(options);
+            Assert.That(() => store.Load(), Throws.InvalidOperationException);
+            Assert.That(Files(), Is.EqualTo(new[] { "game.sav", "game.sav.bak" }));
+            Assert.That(Read(Main), Is.EqualTo(FileText("1|main")));
+            Assert.That(() => store.Flush(), Throws.InvalidOperationException);
         }
 
         [TestCase("main")]
@@ -178,6 +295,7 @@ namespace UniCore.Tests.Save
             store.Tick(0);
             store.Tick(100);
             Assert.That(store.Flush(), Is.False);
+            Assert.That(store.LastError, Is.InstanceOf<InvalidOperationException>());
 
             Assert.That(Files(), Is.EquivalentTo(before.Keys));
             foreach (var pair in before)

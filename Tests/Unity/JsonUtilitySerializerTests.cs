@@ -1,13 +1,30 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using NUnit.Framework;
 using UniCore.Save;
+using UnityEngine;
 
 namespace UniCore.Unity.Tests
 {
     public class JsonUtilitySerializerTests
     {
+        // 아래 두 시험은 문서에 적은 제한이 사실인지 확인합니다.
+        [Test]
+        public void ListRoot_LosesItsItems()
+        {
+            var serializer = new JsonUtilitySerializer<List<int>>();
+            Assert.That(serializer.Serialize(new List<int> { 1, 2 }), Is.EqualTo("{}"));
+        }
+
+        [Test]
+        public void ScriptableObject_CannotBeDeserialized()
+        {
+            var serializer = new JsonUtilitySerializer<ScriptableObject>();
+            Assert.That(() => serializer.Deserialize("{}"), Throws.InstanceOf<ArgumentException>());
+        }
+
         [TestCase("tr-TR")]
         [TestCase("ar-SA")]
         public void SaveStore_RoundTripsKoreanText(string culture)

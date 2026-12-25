@@ -224,6 +224,183 @@ namespace UniCore.Tests.Save
         }
 
         [Test]
+        public void MarkDirtyDuringWrite_IsNotLost()
+        {
+            var store = Store();
+            store.Load();
+            store.Data.Gold = 1;
+            store.MarkDirty();
+            Serializer.OnSerialize = () =>
+            {
+                Serializer.OnSerialize = null;
+                store.Data.Gold = 2;
+                store.MarkDirty();
+            };
+
+            Assert.That(store.Flush(), Is.False);
+            Assert.That(store.IsDirty, Is.True);
+            Assert.That(Read(Main), Is.EqualTo(FileText("1|default")));
+            Assert.That(store.Flush(), Is.True);
+            Assert.That(Read(Main), Is.EqualTo(FileText("2|default")));
+        }
+
+        [Test]
+        public void MarkDirtyDuringTickWrite_IsWrittenByLaterTick()
+        {
+            var store = Store();
+            store.Load();
+            store.MarkDirty();
+            Serializer.OnSerialize = () =>
+            {
+                Serializer.OnSerialize = null;
+                store.Data.Gold = 2;
+                store.MarkDirty();
+            };
+            store.Tick(0);
+            store.Tick(1);
+            Assert.That(store.IsDirty, Is.True);
+            store.Tick(2);
+            store.Tick(3);
+            Assert.That(Read(Main), Is.EqualTo(FileText("2|default")));
+            Assert.That(store.IsDirty, Is.False);
+        }
+
+        [Test]
+        public void FlushAndTickDuringWrite_DoNotWrite()
+        {
+            var options = Options();
+            options.DelaySeconds = 0;
+            var store = new SaveStore<TestData>(options);
+            store.Load();
+            store.MarkDirty();
+            int serialized = 0;
+            bool? nested = null;
+            Serializer.OnSerialize = () =>
+            {
+                serialized++;
+                if (serialized == 1)
+                {
+                    store.MarkDirty();
+                    store.Tick(100);
+                    nested = store.Flush();
+                }
+            };
+
+            Assert.That(store.Flush(), Is.False);
+            Assert.That(nested, Is.False);
+            Assert.That(serialized, Is.EqualTo(1));
+            Assert.That(store.IsDirty, Is.True);
+            Assert.That(store.LastError, Is.Null);
+        }
+
+        [Test]
+        public void LoadDuringWrite_FailsTheWrite()
+        {
+            var store = Store();
+            store.Load();
+            store.MarkDirty();
+            Serializer.OnSerialize = () => store.Load();
+            Assert.That(store.Flush(), Is.False);
+            Assert.That(store.IsDirty, Is.True);
+            Assert.That(store.LastError, Is.InstanceOf<InvalidOperationException>());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InvalidData_IsNeverWritten(bool throws)
+        {
+            var options = Options();
+            options.IsValid = data =>
+            {
+                if (data.Gold >= 0)
+                {
+                    return true;
+                }
+
+                if (throws)
+                {
+                    throw new FormatException("invalid");
+                }
+
+                return false;
+            };
+            var store = new SaveStore<TestData>(options);
+            store.Load();
+            store.Data.Gold = 5;
+            store.MarkDirty();
+            Assert.That(store.Flush(), Is.True);
+
+            store.Data.Gold = -1;
+            store.MarkDirty();
+            Assert.That(store.Flush(), Is.False);
+            Assert.That(store.Flush(), Is.False);
+            Assert.That(store.IsDirty, Is.True);
+            Assert.That(store.LastError, throws ? Is.InstanceOf<FormatException>() : Is.InstanceOf<InvalidOperationException>());
+            Assert.That(Files(), Is.EqualTo(new[] { "game.sav" }));
+
+            var again = new SaveStore<TestData>(options);
+            Assert.That(again.Load(), Is.EqualTo(SaveLoadStatus.Loaded));
+            Assert.That(again.Data.Gold, Is.EqualTo(5));
+        }
+
+        // 삭제 공유 없이 열어 두면 Windows에서는 지우기와 옮기기가 실패합니다.
+        [TestCase("game.sav.bak")]
+        [TestCase("game.sav")]
+        [Platform(Include = "Win")]
+        public void WriteFailsOnHeldFile_GoodDataStillLoads(string held)
+        {
+            Put(Main, FileText("2|main"));
+            Put(Bak, FileText("1|bak"));
+            var store = Store();
+            store.Load();
+            store.Data.Gold = 9;
+            store.MarkDirty();
+
+            using (new FileStream(Path.Combine(Folder, held), FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.That(store.Flush(), Is.False);
+            }
+
+            Assert.That(store.IsDirty, Is.True);
+            Assert.That(store.LastError, Is.Not.Null);
+            var again = Store();
+            Assert.That(again.Load(), Is.EqualTo(SaveLoadStatus.Loaded));
+            Assert.That(again.Data.Gold, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void WriteFailsDeletingBak_GoodDataStillLoads()
+        {
+            Put(Main, FileText("2|main"));
+            var store = Store();
+            store.Load();
+            store.MarkDirty();
+            Directory.CreateDirectory(Bak);
+
+            Assert.That(store.Flush(), Is.False);
+            var again = Store();
+            Assert.That(again.Load(), Is.EqualTo(SaveLoadStatus.Loaded));
+            Assert.That(again.Data.Gold, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void WriteFailsMovingTmpToMain_BackupStillLoads()
+        {
+            Put(Bak, FileText("2|bak"));
+            var store = Store();
+            store.Load();
+            Directory.CreateDirectory(Main);
+
+            Assert.That(store.Flush(), Is.False);
+            Assert.That(store.IsDirty, Is.True);
+            Assert.That(Read(Bak), Is.EqualTo(FileText("2|bak")));
+            Directory.Delete(Main);
+            var again = Store();
+            Assert.That(again.Load(), Is.EqualTo(SaveLoadStatus.RecoveredFromBackup));
+            Assert.That(again.Data.Gold, Is.EqualTo(2));
+        }
+
+        [Test]
         public void Options_AreValidated()
         {
             Assert.That(() => new SaveStore<TestData>(null), Throws.InstanceOf<ArgumentNullException>());

@@ -16,7 +16,10 @@ namespace UniCore.Ads
 
         public AdOutcome Outcome { get; private set; }
 
-        /// <summary>결과가 확정될 때 한 번만 불립니다.</summary>
+        /// <summary>
+        /// 결과가 확정될 때 한 번만 불립니다. 처리기가 예외를 던지면 뒤에 붙인 처리기는 불리지 않고 다시 불리지도 않으니,
+        /// 처리기를 하나만 두거나 그 안에서 보상 지급을 가장 먼저 하세요.
+        /// </summary>
         public event Action<AdOutcome> Settled;
 
         /// <summary>광고 SDK가 보상 조건을 채웠다고 알릴 때 부릅니다.</summary>

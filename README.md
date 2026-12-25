@@ -28,6 +28,8 @@ public class GameData
 
 public class GameSave : MonoBehaviour
 {
+    public GameObject updateRequiredPanel;
+
     private SaveStore<GameData> _store;
 
     private void Awake()
@@ -44,7 +46,10 @@ public class GameSave : MonoBehaviour
         SaveLoadStatus status = _store.Load();
         if (status == SaveLoadStatus.TooNew)
         {
-            Debug.LogWarning("더 새 버전에서 만든 저장입니다. 앱 업데이트를 안내하세요.");
+            // 아무것도 저장되지 않으므로 게임을 멈추고 업데이트를 안내합니다.
+            Time.timeScale = 0f;
+            updateRequiredPanel.SetActive(true);
+            return;
         }
 
         gameObject.AddComponent<SaveRunner>().Add(_store);
@@ -59,12 +64,15 @@ public class GameSave : MonoBehaviour
 ```
 
 - `Data`를 바꾼 뒤에는 `MarkDirty()`를 부릅니다. 기본으로 1초 뒤에 씁니다.
-- 결제처럼 바로 남겨야 하면 `Flush()`를 부르고, `false`면 `LastError`를 확인합니다.
+- 결제처럼 바로 남겨야 하면 `Flush()`를 부릅니다. `false`면 아직 저장 안 된 것이 있습니다. 예외 때문이면 `LastError`에 원인이 있습니다.
+- `IsValid`를 주면 불러올 때뿐 아니라 쓰기 직전에도 검사합니다. 통과하지 못한 데이터는 쓰지 않습니다.
 - `Load()` 결과: `New`(처음), `Loaded`, `RecoveredFromBackup`(백업으로 살림), `Lost`(쓸 수 있는 파일이 없음), `TooNew`(더 새 버전의 저장. 아무것도 쓰지 않음).
+- `Lost`는 다음 저장에 성공할 때까지 실행할 때마다 다시 나올 수 있습니다.
 - 파일을 읽을 수 없으면 `Load()`가 예외를 던집니다. 다시 성공하기 전에는 저장할 수 없습니다.
 - 깨진 파일은 `.corrupt-1` 같은 이름으로 최대 3개 남깁니다.
 - 데이터 모양을 바꾸면 `Version`을 올리고 `Migrations`에 모든 단계를 넣습니다.
 - `JsonUtility`는 `Dictionary`나 프로퍼티를 저장하지 않습니다. 필요하면 `ISaveSerializer<T>`를 직접 만듭니다.
+- `JsonUtilitySerializer<T>`의 `T`는 `[Serializable]`을 붙인 일반 클래스여야 합니다. `List`를 바로 넣으면 내용이 사라지고, `ScriptableObject`는 불러올 수 없습니다.
 - 메인 스레드에서만 사용합니다.
 
 ## 보상형 광고
@@ -97,6 +105,8 @@ public class Shop : MonoBehaviour
 }
 ```
 
+`Settled`에는 처리기를 하나만 붙이거나 처리기 안에서 보상 지급을 가장 먼저 합니다. 처리기가 예외를 던지면 뒤의 처리기는 불리지 않습니다.
+
 실제 SDK를 붙일 때는 `IRewardedAd`를 구현하고, 광고를 보여 줄 때마다 `RewardedAdSettlement`를 새로 만듭니다.
 
 ```csharp
@@ -128,7 +138,7 @@ public static class SdkAdShowing
 
 ## 시험 돌리기
 
-- .NET: `dotnet test Dotnet~`
+- .NET: `dotnet test Dotnet~` (.NET 11 SDK 필요)
 - Unity: `Dev~` 폴더를 Unity 6000.3.19f1로 열고 Test Runner에서 EditMode 시험을 돌립니다.
 
 ## 들어 있지 않은 것

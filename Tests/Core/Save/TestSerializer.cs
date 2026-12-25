@@ -7,6 +7,8 @@ namespace UniCore.Tests.Save
     public sealed class TestSerializer : ISaveSerializer<TestData>
     {
         public bool ThrowOnSerialize;
+        public Action OnSerialize;
+        public Action OnDeserialize;
 
         public string Serialize(TestData data)
         {
@@ -15,11 +17,16 @@ namespace UniCore.Tests.Save
                 throw new InvalidOperationException("serialize");
             }
 
-            return data.Gold.ToString("R", CultureInfo.InvariantCulture) + "|" + data.Name;
+            string text = data.Gold.ToString("R", CultureInfo.InvariantCulture) + "|" + data.Name;
+
+            // 글자를 만든 뒤에 불러야 "쓰는 도중의 변경"이 됩니다.
+            OnSerialize?.Invoke();
+            return text;
         }
 
         public TestData Deserialize(string text)
         {
+            OnDeserialize?.Invoke();
             if (text == "null")
             {
                 return null;

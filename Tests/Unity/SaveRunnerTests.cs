@@ -46,8 +46,11 @@ namespace UniCore.Unity.Tests
             _runner.OnApplicationFocus(true);
             Assert.That(_store.Flushes, NUnit.Framework.Is.EqualTo(0));
             _runner.OnApplicationPause(true);
+            Assert.That(_store.Flushes, NUnit.Framework.Is.EqualTo(1));
             _runner.OnApplicationFocus(false);
+            Assert.That(_store.Flushes, NUnit.Framework.Is.EqualTo(2));
             _runner.OnApplicationQuit();
+            Assert.That(_store.Flushes, NUnit.Framework.Is.EqualTo(3));
             _runner.OnDestroy();
             Assert.That(_store.Flushes, NUnit.Framework.Is.EqualTo(4));
         }
