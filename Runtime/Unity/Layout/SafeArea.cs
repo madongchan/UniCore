@@ -10,9 +10,13 @@ namespace UniCore.Layout
     [RequireComponent(typeof(RectTransform))]
     public sealed class SafeArea : MonoBehaviour
     {
+        [Tooltip("왼쪽을 안전 영역에 맞춥니다. 끄면 부모의 왼쪽 끝까지 씁니다.")]
         [SerializeField] private bool _isLeftApplied = true;
+        [Tooltip("오른쪽을 안전 영역에 맞춥니다. 끄면 부모의 오른쪽 끝까지 씁니다.")]
         [SerializeField] private bool _isRightApplied = true;
+        [Tooltip("아래을 안전 영역에 맞춥니다. 끄면 부모의 아래 끝까지 씁니다.")]
         [SerializeField] private bool _isBottomApplied = true;
+        [Tooltip("위을 안전 영역에 맞춥니다. 끄면 부모의 위 끝까지 씁니다.")]
         [SerializeField] private bool _isTopApplied = true;
 
         private bool _isApplied;
@@ -51,6 +55,14 @@ namespace UniCore.Layout
             }
 
             return true;
+        }
+
+        // Inspector에서 붙일 때 부릅니다. 오프셋이 남아 있으면 안전 영역에서 어긋납니다.
+        internal void Reset()
+        {
+            var rect = (RectTransform)transform;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         internal void OnEnable()

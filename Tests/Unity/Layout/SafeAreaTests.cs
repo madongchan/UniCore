@@ -137,5 +137,17 @@ namespace UniCore.Unity.Tests.Layout
             _safeArea.Update();
             Assert.That(() => _safeArea.Update(), Is.Not.AllocatingGCMemory());
         }
+
+        [Test]
+        public void Reset_ZeroesOffsets()
+        {
+            _rect.offsetMin = new Vector2(10f, 20f);
+            _rect.offsetMax = new Vector2(30f, 40f);
+
+            _safeArea.Reset();
+
+            Assert.AreEqual(Vector2.zero, _rect.offsetMin);
+            Assert.AreEqual(Vector2.zero, _rect.offsetMax);
+        }
     }
 }
