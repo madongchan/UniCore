@@ -1,0 +1,10 @@
+{
+  "name": "com.madongchan.unicore",
+  "version": "0.1.0",
+  "displayName": "UniCore",
+  "description": "안전한 저장과 보상형 광고 결과 확정을 돕는 Unity 패키지",
+  "unity": "6000.3",
+  "dependencies": {
+    "com.unity.modules.jsonserialize": "1.0.0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "UniCore",
+  "rootNamespace": "UniCore",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

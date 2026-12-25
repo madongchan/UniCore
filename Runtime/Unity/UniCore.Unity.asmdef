@@ -1,0 +1,7 @@
+{
+  "name": "UniCore.Unity",
+  "rootNamespace": "UniCore",
+  "references": ["UniCore"],
+  "autoReferenced": true,
+  "noEngineReferences": false
+}

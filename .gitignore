@@ -1,0 +1,16 @@
+# .NET 시험 결과물
+/Dotnet~/bin/
+/Dotnet~/obj/
+
+# 시험용 Unity 프로젝트에서 저절로 생기는 것
+/Dev~/Library/
+/Dev~/Logs/
+/Dev~/Temp/
+/Dev~/UserSettings/
+/Dev~/obj/
+/Dev~/Assets/
+/Dev~/ProjectSettings/*
+!/Dev~/ProjectSettings/ProjectVersion.txt
+/Dev~/*.csproj
+/Dev~/*.sln
+/Dev~/*.slnx
