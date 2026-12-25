@@ -2573,10 +2573,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: UniCore.Samples.MainScreen::UniCore.Samples.SampleInput
   _stack: {fileID: 1539007897}
   _blocker: {fileID: 682589587}
-  _main: {fileID: 1379150444}
-  _popups:
-  - {fileID: 474430332}
-  - {fileID: 559342893}
 --- !u!114 &1576624036
 MonoBehaviour:
   m_ObjectHideFlags: 0

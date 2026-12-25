@@ -25,8 +25,18 @@ namespace UniCore.UI
         /// <summary>팝업이 닫힌 뒤에 옵니다. 지금 상태는 Count로 확인하세요.</summary>
         public event Action<Popup> Closed;
 
-        // 부모가 숨겨진 동안 꺼지거나 없어진 팝업은 Unity 알림이 없을 수 있어 확인합니다.
         internal void LateUpdate()
+        {
+            ReleaseHidden();
+            Popup top = Top;
+            if (top != null && !top.IsClosing)
+            {
+                top.KeepSelection();
+            }
+        }
+
+        // 부모가 숨겨진 동안 꺼지거나 없어진 팝업은 Unity 알림이 없을 수 있어 확인합니다.
+        private void ReleaseHidden()
         {
             for (int i = _popups.Count - 1; i >= 0; i--)
             {
@@ -90,11 +100,11 @@ namespace UniCore.UI
                 throw new InvalidOperationException($"'{name}'의 PopupStack은 켜진 적이 없어 없어질 때 팝업을 정리할 수 없습니다. 스택 오브젝트를 먼저 켜세요.");
             }
 
-            LateUpdate();
+            ReleaseHidden();
             // 부모가 숨겨진 동안 꺼진 팝업은 다른 스택에 아직 남아 있을 수 있습니다.
             if (popup.Stack != null && popup.Stack != this)
             {
-                popup.Stack.LateUpdate();
+                popup.Stack.ReleaseHidden();
             }
 
             if (popup.Stack == this && popup.IsClosing)
@@ -249,7 +259,7 @@ namespace UniCore.UI
         /// <summary>맨 위 팝업을 닫습니다. 없으면 false.</summary>
         public bool CloseTop()
         {
-            LateUpdate();
+            ReleaseHidden();
             return Close(Top);
         }
 
@@ -298,7 +308,7 @@ namespace UniCore.UI
         /// </summary>
         public bool HandleBack()
         {
-            LateUpdate();
+            ReleaseHidden();
             Popup top = Top;
             if (top == null || !top.gameObject.activeInHierarchy)
             {

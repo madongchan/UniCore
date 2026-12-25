@@ -54,20 +54,20 @@ public sealed class MainScreenSampleTests
         yield return null;
         Assert.AreEqual(1, stack.Count);
         Assert.AreSame(Find("BuyCarrot"), EventSystem.current.currentSelectedGameObject);
-        Assert.IsFalse(Find("Play").GetComponent<PressButton>().IsInteractable());
+        // 게임패드가 팝업 뒤로 넘어가도 돌아옵니다.
+        EventSystem.current.SetSelectedGameObject(Find("Play"));
+        yield return null;
+        Assert.AreSame(Find("BuyCarrot"), EventSystem.current.currentSelectedGameObject);
 
         Submit("BuyCarrot");
         yield return null;
         StringAssert.StartsWith("당근을", Text("Question"));
-        Assert.IsFalse(Find("BuyCarrot").GetComponent<PressButton>().IsInteractable());
         Submit("Yes");
         yield return Until(() => stack.Count == 1);
         StringAssert.StartsWith("가진 당근 1개", Text("Owned"));
 
         Assert.IsTrue(stack.HandleBack());
         yield return Until(() => stack.Count == 0);
-        Assert.IsTrue(Find("Play").GetComponent<PressButton>().IsInteractable());
-
         Click("Reset");
         yield return Until(() => Text("Coins") == "코인 0");
     }

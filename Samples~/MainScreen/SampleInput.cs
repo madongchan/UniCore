@@ -17,8 +17,6 @@ namespace UniCore.Samples
     {
         [SerializeField] private PopupStack _stack;
         [SerializeField] private InputBlocker _blocker;
-        [SerializeField] private CanvasGroup _main;
-        [SerializeField] private CanvasGroup[] _popups;
 
         private GameObject _lastSelected;
 
@@ -29,8 +27,6 @@ namespace UniCore.Samples
 #else
             gameObject.AddComponent<StandaloneInputModule>();
 #endif
-            _stack.Opened += _ => LetOnlyTopBePressed();
-            _stack.Closed += _ => LetOnlyTopBePressed();
         }
 
         private void Update()
@@ -46,16 +42,6 @@ namespace UniCore.Samples
             }
 
             KeepSelection();
-        }
-
-        // 게임패드와 키보드는 덮개를 지나 뒤의 버튼으로 옮겨 갈 수 있어 CanvasGroup으로 끕니다.
-        private void LetOnlyTopBePressed()
-        {
-            _main.interactable = _stack.Count == 0;
-            foreach (CanvasGroup popup in _popups)
-            {
-                popup.interactable = _stack.Top != null && popup.gameObject == _stack.Top.gameObject;
-            }
         }
 
         // 빈 곳을 클릭하면 선택이 사라져 게임패드로 움직일 수 없으므로 되돌립니다.

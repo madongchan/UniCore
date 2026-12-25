@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace UniCore.UI
 {
@@ -12,7 +13,7 @@ namespace UniCore.UI
         [Tooltip("켜 두면 PopupStack.HandleBack으로 닫힙니다.")]
         [SerializeField] internal bool _canCloseByBack = true;
 
-        [Tooltip("게임패드와 키보드용. 열릴 때 선택할 것을 넣으면, 닫힐 때 열기 전의 선택으로 돌아갑니다. 비우면 선택을 건드리지 않습니다.")]
+        [Tooltip("게임패드와 키보드용. 열릴 때 선택할 것을 넣으면, 맨 위에 있는 동안 선택이 팝업을 벗어나지 않고 닫힐 때 열기 전의 선택으로 돌아갑니다. 비우면 선택을 건드리지 않습니다.")]
         [SerializeField] internal GameObject _firstSelected;
 
         internal PopupStack Stack;
@@ -26,6 +27,7 @@ namespace UniCore.UI
         private bool _wasInteractable;
 
         private GameObject _previousSelected;
+        private GameObject _lastSelected;
 
         /// <summary>스택에 열려 있는지. 부모가 숨겨져 안 보여도 true입니다.</summary>
         public bool IsOpen => Stack != null;
@@ -191,6 +193,55 @@ namespace UniCore.UI
             }
         }
 
+        // 맨 위에 있는 동안 매 프레임 부릅니다. 방향 이동은 덮개를 지나 뒤의 버튼으로 갈 수 있어 되돌립니다.
+        internal void KeepSelection()
+        {
+            if (_firstSelected == null || !gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            EventSystem events = EventSystem.current;
+            // 방향 이동을 꺼 둔 동안(InputBlocker, ScreenTransition)에는 선택을 건드리지 않습니다.
+            if (events == null || events.alreadySelecting || !events.sendNavigationEvents)
+            {
+                return;
+            }
+
+            // 아무것도 선택되지 않은 것은 빈 곳을 누른 것이므로 그대로 둡니다.
+            GameObject current = events.currentSelectedGameObject;
+            if (current == null)
+            {
+                return;
+            }
+
+            if (Owns(current))
+            {
+                _lastSelected = current;
+            }
+            else if (!IsInOtherStack(current))
+            {
+                GameObject target = Owns(_lastSelected) && CanSelect(_lastSelected) ? _lastSelected : _firstSelected;
+                if (CanSelect(target))
+                {
+                    events.SetSelectedGameObject(target);
+                }
+            }
+        }
+
+        // 다른 스택의 팝업이 위에 열린 것일 수 있어, 서로 선택을 빼앗지 않게 합니다.
+        private bool IsInOtherStack(GameObject item)
+        {
+            Popup popup = item.GetComponentInParent<Popup>();
+            return popup != null && popup.IsOpen && popup.Stack != Stack;
+        }
+
+        private static bool CanSelect(GameObject item)
+        {
+            return item != null && item.activeInHierarchy
+                && (!item.TryGetComponent(out Selectable selectable) || selectable.IsInteractable());
+        }
+
         // 닫힌 뒤에 부릅니다. top은 남은 맨 위 팝업이며 없으면 null입니다.
         internal void ReturnSelection(Popup top)
         {
@@ -232,6 +283,8 @@ namespace UniCore.UI
 
         internal void RaiseOpened()
         {
+            // 다시 열면 First Selected에서 시작합니다.
+            _lastSelected = null;
             Listeners.Call(OnOpened, this);
             Listeners.Raise(Opened, this);
         }

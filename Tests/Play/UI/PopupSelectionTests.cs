@@ -1,0 +1,216 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+using UnityEngine.TestTools.Constraints;
+using UnityEngine.UI;
+using Is = UnityEngine.TestTools.Constraints.Is;
+
+namespace UniCore.UI
+{
+    public class PopupSelectionTests : PopupFixture
+    {
+        private EventSystem _events;
+        private GameObject _behind;
+
+        [SetUp]
+        public void CreateScreen()
+        {
+            _events = Create("EventSystem").AddComponent<EventSystem>();
+            _behind = Create("Behind");
+            _behind.AddComponent<Button>();
+            _events.SetSelectedGameObject(_behind);
+        }
+
+        private GameObject Selected => _events.currentSelectedGameObject;
+
+        private GameObject NewButton(Component parent, string name)
+        {
+            GameObject item = Create(name);
+            item.transform.SetParent(parent.transform);
+            item.AddComponent<Button>();
+            return item;
+        }
+
+        private T NewWithFirst<T>(out GameObject first, string name = "Popup") where T : Popup
+        {
+            T popup = NewPopup<T>(name);
+            first = NewButton(popup, name + "First");
+            popup._firstSelected = first;
+            return popup;
+        }
+
+        private IEnumerator Select(GameObject item)
+        {
+            _events.SetSelectedGameObject(item);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MoveOutOfPopup_ReturnsToFirstSelected()
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out GameObject first);
+            Button button = first.GetComponent<Button>();
+            button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = _behind.GetComponent<Button>() };
+            Stack.Open(popup);
+
+            ExecuteEvents.Execute(first, new AxisEventData(_events) { moveDir = MoveDirection.Down }, ExecuteEvents.moveHandler);
+            Assert.AreSame(_behind, Selected);
+            yield return null;
+
+            Assert.AreSame(first, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator Outside_ReturnsToLastSelectionInside()
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out GameObject first);
+            GameObject second = NewButton(popup, "Second");
+            Stack.Open(popup);
+            yield return Select(second);
+
+            yield return Select(_behind);
+
+            Assert.AreSame(second, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator LastSelectionUnusable_ReturnsToFirstSelected()
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out GameObject first);
+            GameObject second = NewButton(popup, "Second");
+            Stack.Open(popup);
+            yield return Select(second);
+            second.GetComponent<Button>().interactable = false;
+
+            yield return Select(_behind);
+
+            Assert.AreSame(first, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator Reopened_StartsFromFirstSelected()
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out GameObject first);
+            GameObject second = NewButton(popup, "Second");
+            Stack.Open(popup);
+            yield return Select(second);
+            popup.Close();
+            Stack.Open(popup);
+
+            yield return Select(_behind);
+
+            Assert.AreSame(first, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator InputFieldInside_IsKept()
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out _);
+            GameObject field = Create("Field");
+            field.transform.SetParent(popup.transform);
+            field.AddComponent<InputField>();
+            Stack.Open(popup);
+
+            yield return Select(field);
+            yield return null;
+
+            Assert.AreSame(field, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator NoFirstSelected_OutsideIsLeftAlone()
+        {
+            Stack.Open(NewPopup<PopupProbe>());
+
+            yield return Select(_behind);
+
+            Assert.AreSame(_behind, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator NothingSelected_StaysNothing()
+        {
+            Stack.Open(NewWithFirst<PopupProbe>(out _));
+
+            yield return Select(null);
+
+            Assert.IsNull(Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator NavigationOff_NotTouchedUntilItReturns()
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out GameObject first);
+            Stack.Open(popup);
+            InputBlocker blocker = Create("Blocker").AddComponent<InputBlocker>();
+            System.IDisposable block = blocker.Block("시험");
+
+            yield return Select(_behind);
+            Assert.AreSame(_behind, Selected);
+            block.Dispose();
+            yield return null;
+
+            Assert.AreSame(first, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingTop_IsNotTouched()
+        {
+            AnimatedPopup popup = NewWithFirst<AnimatedPopup>(out _);
+            Stack.Open(popup);
+            popup.Close();
+
+            yield return Select(_behind);
+
+            Assert.AreSame(_behind, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator PopupOnTop_KeepsSelection_ThenBelowTakesOver()
+        {
+            PopupProbe lower = NewWithFirst<PopupProbe>(out _, "Lower");
+            GameObject second = NewButton(lower, "Second");
+            PopupProbe upper = NewWithFirst<PopupProbe>(out GameObject upperFirst, "Upper");
+            Stack.Open(lower);
+            yield return Select(second);
+            Stack.Open(upper);
+            yield return null;
+            Assert.AreSame(upperFirst, Selected);
+
+            upper.Close();
+            Assert.AreSame(second, Selected);
+            yield return Select(_behind);
+
+            Assert.AreSame(second, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator PopupOfOtherStack_IsNotFought()
+        {
+            PopupStack other = Create("OtherStack").AddComponent<PopupStack>();
+            PopupProbe mine = NewWithFirst<PopupProbe>(out _, "Mine");
+            PopupProbe theirs = NewWithFirst<PopupProbe>(out GameObject theirsFirst, "Theirs");
+            theirs.transform.SetParent(other.transform);
+            Stack.Open(mine);
+            other.Open(theirs);
+
+            yield return null;
+            yield return null;
+
+            Assert.AreSame(theirsFirst, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator LateUpdate_WithFirstSelected_AllocatesNothing()
+        {
+            Stack.Open(NewWithFirst<PopupProbe>(out _));
+            yield return null;
+            TestDelegate frame = Stack.LateUpdate;
+            frame();
+
+            Assert.That(frame, Is.Not.AllocatingGCMemory());
+        }
+    }
+}
