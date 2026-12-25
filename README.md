@@ -452,3 +452,7 @@ public class Title : MonoBehaviour
 - 저장 암호화와 조작 방지 (검사값은 깨진 파일을 찾는 용도입니다)
 - 클라우드 저장, 서버 검증
 - 앱이 광고 도중에 종료됐을 때의 보상 복구
+
+## 라이선스
+
+[MIT](LICENSE.md)
