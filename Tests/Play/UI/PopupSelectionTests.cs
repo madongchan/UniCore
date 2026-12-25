@@ -231,6 +231,99 @@ namespace UniCore.UI
             Assert.AreSame(theirsFirst, Selected);
         }
 
+        private PopupProbe OpenBuyAndClose(out Button buy, out GameObject close, bool isBuyEnabled = true)
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out GameObject first);
+            close = NewButton(popup, "Close");
+            buy = first.GetComponent<Button>();
+            buy.interactable = isBuyEnabled;
+            Stack.Open(popup);
+            return popup;
+        }
+
+        [UnityTest]
+        public IEnumerator FirstSelectedDisabled_OutsideGoesToAnotherButton()
+        {
+            OpenBuyAndClose(out Button buy, out GameObject close);
+            buy.interactable = false;
+
+            yield return Select(_behind);
+
+            Assert.AreSame(close, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator FirstSelectedDisabledWhileSelected_MovesToAnotherButton()
+        {
+            OpenBuyAndClose(out Button buy, out GameObject close);
+            yield return null;
+
+            buy.interactable = false;
+            yield return null;
+
+            Assert.AreSame(close, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator OpenedWithFirstSelectedDisabled_SelectsAnotherButton()
+        {
+            OpenBuyAndClose(out _, out GameObject close, isBuyEnabled: false);
+
+            yield return null;
+
+            Assert.AreSame(close, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator NoUsableButton_ClearsSelection_AndReturnsWhenFirstIsUsable()
+        {
+            OpenBuyAndClose(out Button buy, out GameObject close);
+            buy.interactable = false;
+            close.GetComponent<Button>().interactable = false;
+
+            yield return Select(_behind);
+            Assert.IsNull(Selected);
+            TestDelegate frame = Stack.LateUpdate;
+            frame();
+            Assert.That(frame, Is.Not.AllocatingGCMemory());
+
+            buy.interactable = true;
+            yield return null;
+            Assert.AreSame(buy.gameObject, Selected);
+        }
+
+        [UnityTest]
+        public IEnumerator Dropdown_OpenMoveChoose_StaysInside()
+        {
+            Stack.gameObject.AddComponent<Canvas>();
+            PopupProbe popup = NewPopup<PopupProbe>();
+            GameObject item = DefaultControls.CreateDropdown(new DefaultControls.Resources());
+            item.transform.SetParent(popup.transform, false);
+            popup._firstSelected = item;
+            Dropdown dropdown = item.GetComponent<Dropdown>();
+            Stack.Open(popup);
+            yield return null;
+
+            ExecuteEvents.Execute(item, new BaseEventData(_events), ExecuteEvents.submitHandler);
+            yield return null;
+            yield return null;
+            GameObject option = Selected;
+            Assert.AreNotSame(item, option);
+            Assert.IsTrue(option.GetComponent<Toggle>() != null && option.transform.IsChildOf(item.transform));
+
+            ExecuteEvents.Execute(option, new AxisEventData(_events) { moveDir = MoveDirection.Down }, ExecuteEvents.moveHandler);
+            yield return null;
+            GameObject next = Selected;
+            Assert.AreNotSame(option, next);
+            Assert.IsTrue(next.transform.IsChildOf(item.transform));
+
+            ExecuteEvents.Execute(next, new BaseEventData(_events), ExecuteEvents.submitHandler);
+            yield return new WaitForSecondsRealtime(0.4f);
+
+            Assert.AreEqual(1, dropdown.value);
+            Assert.AreSame(item, Selected);
+        }
+
         [UnityTest]
         public IEnumerator LateUpdate_WithFirstSelected_AllocatesNothing()
         {

@@ -28,6 +28,7 @@ namespace UniCore.UI
 
         private GameObject _previousSelected;
         private GameObject _lastSelected;
+        private bool _isCleared;
 
         /// <summary>스택에 열려 있는지. 부모가 숨겨져 안 보여도 true입니다.</summary>
         public bool IsOpen => Stack != null;
@@ -208,27 +209,66 @@ namespace UniCore.UI
                 return;
             }
 
-            // 아무것도 선택되지 않은 것은 빈 곳을 누른 것이므로 그대로 둡니다.
             GameObject current = events.currentSelectedGameObject;
+            bool isInside = Owns(current);
             if (current == null)
+            {
+                // 빈 곳을 눌러 비운 선택은 그대로 둡니다.
+                if (!HasLostSelection())
+                {
+                    return;
+                }
+            }
+            else if (isInside && CanSelect(current))
+            {
+                _lastSelected = current;
+                _isCleared = false;
+                return;
+            }
+            else if (!isInside && IsInOtherStack(current))
             {
                 return;
             }
 
-            if (Owns(current))
-            {
-                _lastSelected = current;
-            }
-            else if (!IsInOtherStack(current))
+            GameObject target = null;
+            if (current != null && !isInside)
             {
                 // 열린 뒤 한 프레임이 지나기 전에 움직였으면 First Selected에서 출발한 것입니다.
                 GameObject from = Owns(_lastSelected) && CanSelect(_lastSelected) ? _lastSelected : _firstSelected;
-                GameObject target = StepInside(from, current);
-                if (CanSelect(target))
+                target = StepInside(from, current);
+            }
+
+            if (!CanSelect(target))
+            {
+                target = CanSelect(_firstSelected) ? _firstSelected : FindUsable();
+            }
+
+            // 고를 것이 없으면 비웁니다. 뒤의 버튼이 Submit으로 눌리지 않아야 합니다.
+            _isCleared = target == null;
+            _lastSelected = target;
+            events.SetSelectedGameObject(target);
+        }
+
+        // uGUI는 선택된 버튼이 꺼지면 선택을 비웁니다. 고를 것이 없어 직접 비운 뒤에는 First Selected를 기다립니다.
+        private bool HasLostSelection()
+        {
+            return _isCleared
+                ? CanSelect(_firstSelected)
+                : !ReferenceEquals(_lastSelected, null) && !CanSelect(_lastSelected);
+        }
+
+        // 배열을 할당하므로 선택을 바꿔야 할 때만 부릅니다.
+        private GameObject FindUsable()
+        {
+            foreach (Selectable item in GetComponentsInChildren<Selectable>())
+            {
+                if (item.IsInteractable() && item.navigation.mode != Navigation.Mode.None)
                 {
-                    events.SetSelectedGameObject(target);
+                    return item.gameObject;
                 }
             }
+
+            return null;
         }
 
         // Unity의 자동 내비게이션은 팝업 뒤의 버튼을 더 가깝다고 고를 수 있어, 같은 방향의 팝업 안 버튼을 대신 고릅니다.
@@ -356,7 +396,8 @@ namespace UniCore.UI
         internal void RaiseOpened()
         {
             // 다시 열면 First Selected에서 시작합니다.
-            _lastSelected = null;
+            _lastSelected = _firstSelected;
+            _isCleared = false;
             Listeners.Call(OnOpened, this);
             Listeners.Raise(Opened, this);
         }
