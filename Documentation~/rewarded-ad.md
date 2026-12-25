@@ -57,6 +57,8 @@ public static class SdkAdShowing
 
 - 알림은 모두 메인 스레드에서 넘깁니다. SDK가 다른 스레드로 알려 주면 옮겨서 부릅니다.
 - `Tick`을 부르지 않으면 보상 없이 닫힌 광고가 끝나지 않습니다.
+- SDK가 닫힘도 실패도 알리지 않으면 결과는 계속 `Pending`입니다. 시간 제한은 없습니다. 광고를 기다리며 화면을 막는다면 나갈 방법을 둡니다.
+- `FakeRewardedAd`는 `TryShow` 안에서 바로 콜백을 부릅니다. 실제 광고는 나중에 부르므로 `TryShow` 다음 줄에서 결과를 쓰지 않습니다.
 - 광고 중에 `Time.timeScale`이 0일 수 있으니 `realtimeSinceStartupAsDouble`을 씁니다.
 
 ## 결과가 정해지는 순서
