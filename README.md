@@ -61,7 +61,7 @@ PC에서만 쓰는 기능은 아직 없고, 나중에 더합니다.
 
 | 환경 | 상태 |
 |---|---|
-| Unity Editor (Windows, 6000.3.19f1과 6000.7.1f1) | EditMode 792개, PlayMode 175개 통과. 샘플은 두 버전에서 눌러 보는 시험을 통과했습니다 |
+| Unity Editor (Windows, 6000.3.19f1과 6000.7.1f1) | EditMode 793개, PlayMode 175개 통과. 샘플은 두 버전에서 눌러 보는 시험을 통과했습니다 |
 | Windows 플레이어 (6000.7.1f1, Mono) | PlayMode 170개 통과(Editor에서만 도는 5개 제외). IL2CPP는 확인하지 않았습니다 |
 | Android | 0.2.0에서 가상 기기로 보상형 광고만 확인했습니다(OpenGL ES, 시험용 광고, 보상 한 번 지급). 0.3.0과 실제 폰은 확인하지 않았습니다 |
 | macOS, Linux, iOS, WebGL, 콘솔 | 확인하지 않았습니다 |
@@ -156,7 +156,7 @@ public class Lobby : MonoBehaviour
 
 - 외부 패키지를 쓰지 않습니다. 의존성은 Unity의 uGUI, 오디오, JSON 직렬화뿐입니다.
 - 저장, 광고 결과, 시간, 도트 배율, 알림 점, 뽑기, 글자 만들기의 계산(`Runtime/Core`)은 `UnityEngine` 없이 컴파일됩니다.
-- 0.3.0에서 .NET 시험 695개, Unity EditMode 792개, PlayMode 175개가 모두 통과했습니다. Unity 시험은 6000.3과 6000.7에서 돌렸습니다.
+- 0.3.1에서 .NET 시험 695개, Unity EditMode 793개, PlayMode 175개가 모두 통과했습니다. Unity 시험은 6000.3과 6000.7에서 돌렸습니다.
 
 ## 들어 있지 않은 것
 
