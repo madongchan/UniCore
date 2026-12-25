@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UniCore.Sprites;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.TestTools.Constraints;
 using Is = UnityEngine.TestTools.Constraints.Is;
 
@@ -29,18 +31,19 @@ namespace UniCore.Unity.Tests.Sprites
                 _frames[i] = Sprite.Create(_texture, new Rect(i, 0f, 1f, 1f), Vector2.zero);
             }
 
-            _set = ScriptableObject.CreateInstance<SpriteClipSet>();
-            _set.name = "Hero";
-            _set.SetClips(
+            _set = SpriteClipSet.Create(new[]
+            {
                 new SpriteClip("walk", _frames, 10f, true),
                 new SpriteClip("hit", _frames, 10f, false),
                 new SpriteClip("empty", new Sprite[0], 10f, true),
-                new SpriteClip("still", _frames, 0f, true));
+                new SpriteClip("still", _frames, 0f, true),
+            });
+            _set.name = "Hero";
 
             _owner = new GameObject("Player", typeof(SpriteRenderer));
             _player = _owner.AddComponent<SpriteClipPlayer>();
             _renderer = _owner.GetComponent<SpriteRenderer>();
-            Configure("_clipSet", property => property.objectReferenceValue = _set);
+            _player.ClipSet = _set;
             _finished = new List<string>();
             _player.Finished += _finished.Add;
         }
@@ -94,6 +97,88 @@ namespace UniCore.Unity.Tests.Sprites
             Assert.That(_set.Find("walk").Name, NUnit.Framework.Is.EqualTo("walk"));
             Assert.That(() => _set.Find("jump"), Throws.TypeOf<KeyNotFoundException>().With.Message.Contains("jump").And.Message.Contains("Hero"));
             Assert.That(() => _set.Find(null), Throws.ArgumentNullException);
+        }
+
+        [Test]
+        public void Create_CopiesTheList()
+        {
+            var clips = new List<SpriteClip> { new SpriteClip("run", _frames, 10f, true) };
+            SpriteClipSet set = SpriteClipSet.Create(clips);
+            clips.Clear();
+            Assert.That(set.Find("run").Name, NUnit.Framework.Is.EqualTo("run"));
+            UnityEngine.Object.DestroyImmediate(set);
+        }
+
+        [Test]
+        public void Create_BadList_Throws()
+        {
+            var clip = new SpriteClip("run", _frames, 10f, true);
+            Assert.That(() => SpriteClipSet.Create(null), Throws.ArgumentNullException);
+            Assert.That(() => SpriteClipSet.Create(new SpriteClip[] { null }), Throws.ArgumentException);
+            Assert.That(() => SpriteClipSet.Create(new[] { clip, clip }), Throws.ArgumentException.With.Message.Contains("run"));
+            var unnamed = JsonUtility.FromJson<SpriteClip>("{}");
+            Assert.That(() => SpriteClipSet.Create(new[] { unnamed }), Throws.ArgumentException);
+        }
+
+        [Test]
+        public void ClipSet_Changed_StopsWithoutFinished()
+        {
+            SpriteClipSet other = SpriteClipSet.Create(new[] { new SpriteClip("walk", _frames, 10f, true) });
+            _player.Play("hit");
+            _player.ClipSet = other;
+            Assert.That(_player.ClipSet, NUnit.Framework.Is.SameAs(other));
+            Assert.That(_player.Current, NUnit.Framework.Is.Null);
+            _player.Tick(5f);
+            AssertFrame(1);
+            Assert.That(_finished, NUnit.Framework.Is.Empty);
+            _player.Play("walk");
+            Assert.That(_player.Current, NUnit.Framework.Is.EqualTo("walk"));
+            UnityEngine.Object.DestroyImmediate(other);
+        }
+
+        [Test]
+        public void ClipSet_Same_KeepsPlaying()
+        {
+            _player.Play("walk");
+            _player.Tick(0.25f);
+            _player.ClipSet = _set;
+            Assert.That(_player.Current, NUnit.Framework.Is.EqualTo("walk"));
+            _player.Tick(0.1f);
+            AssertFrame(4);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Tick_ClipBrokenWhilePlaying_StopsAndLogsOnce(bool emptiesFrames)
+        {
+            _player.Play("walk");
+            var serialized = new SerializedObject(_set);
+            SerializedProperty clip = serialized.FindProperty("_clips").GetArrayElementAtIndex(0);
+            if (emptiesFrames)
+            {
+                clip.FindPropertyRelative("_frames").arraySize = 0;
+            }
+            else
+            {
+                clip.FindPropertyRelative("_framesPerSecond").floatValue = 0f;
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            LogAssert.Expect(LogType.Error, new Regex("walk"));
+            _player.Tick(0.1f);
+            _player.Tick(0.1f);
+            LogAssert.NoUnexpectedReceived();
+            AssertFrame(1);
+            Assert.That(_finished, NUnit.Framework.Is.Empty);
+        }
+
+        [TestCase(false, 1f)]
+        [TestCase(true, 2f)]
+        public void SelectDelta_FollowsIsUnscaled(bool isUnscaled, float expected)
+        {
+            Configure("_isUnscaled", property => property.boolValue = isUnscaled);
+            Assert.That(_player.SelectDelta(1f, 2f), NUnit.Framework.Is.EqualTo(expected));
         }
 
         [Test]
@@ -191,8 +276,8 @@ namespace UniCore.Unity.Tests.Sprites
         [Test]
         public void Play_WithoutClipSet_Throws()
         {
-            Configure("_clipSet", property => property.objectReferenceValue = null);
-            Assert.That(() => _player.Play("walk"), Throws.InvalidOperationException);
+            _player.ClipSet = null;
+            Assert.That(() => _player.Play("walk"), Throws.InvalidOperationException.With.Message.Contains("SpriteClipSet"));
             Assert.That(() => _player.Play(null), Throws.ArgumentNullException);
         }
 

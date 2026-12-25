@@ -16,9 +16,27 @@ namespace UniCore.Sprites
 
         private SpriteRenderer _renderer;
         private SpriteClip _clip;
-        private double _time;
+        private double _timeSeconds;
         private int _frame;
         private bool _isPlaying;
+
+        /// <summary>재생할 동작 묶음입니다. 다른 묶음으로 바꾸면 Finished 없이 멈추고 Current를 비웁니다.</summary>
+        public SpriteClipSet ClipSet
+        {
+            get => _clipSet;
+            set
+            {
+                if (ReferenceEquals(value, _clipSet))
+                {
+                    return;
+                }
+
+                _clipSet = value;
+                _clip = null;
+                _isPlaying = false;
+                Current = null;
+            }
+        }
 
         /// <summary>마지막으로 재생을 시작한 동작 이름입니다. 재생한 적이 없으면 null입니다.</summary>
         public string Current { get; private set; }
@@ -45,19 +63,15 @@ namespace UniCore.Sprites
             }
 
             SpriteClip clip = _clipSet.Find(clipName);
-            if (clip.Frames == null || clip.Frames.Length == 0)
+            string problem = FindProblem(clip);
+            if (problem != null)
             {
-                throw new InvalidOperationException($"Clip '{clipName}' in '{_clipSet.name}' has no frames.");
-            }
-
-            if (!(clip.FramesPerSecond > 0) || float.IsPositiveInfinity(clip.FramesPerSecond))
-            {
-                throw new InvalidOperationException($"Clip '{clipName}' in '{_clipSet.name}' needs FramesPerSecond above 0.");
+                throw new InvalidOperationException($"Clip '{clipName}' in '{_clipSet.name}' {problem}.");
             }
 
             _clip = clip;
             Current = clipName;
-            _time = 0;
+            _timeSeconds = 0;
             _isPlaying = true;
             Show(0);
         }
@@ -75,15 +89,23 @@ namespace UniCore.Sprites
                 return;
             }
 
-            int count = _clip.Frames.Length;
-            double length = count / (double)_clip.FramesPerSecond;
-            _time += deltaTime;
-            if (_clip.IsLooping)
+            string problem = FindProblem(_clip);
+            if (problem != null)
             {
-                _time %= length;
+                _isPlaying = false;
+                Debug.LogError($"SpriteClipPlayer '{name}' stopped: clip '{Current}' {problem}.", this);
+                return;
             }
 
-            double position = _time * _clip.FramesPerSecond;
+            int count = _clip.Frames.Length;
+            double length = count / (double)_clip.FramesPerSecond;
+            _timeSeconds += deltaTime;
+            if (_clip.IsLooping)
+            {
+                _timeSeconds %= length;
+            }
+
+            double position = _timeSeconds * _clip.FramesPerSecond;
             if (!_clip.IsLooping && position >= count)
             {
                 _isPlaying = false;
@@ -110,7 +132,27 @@ namespace UniCore.Sprites
 
         internal void Update()
         {
-            Tick(_isUnscaled ? Time.unscaledDeltaTime : Time.deltaTime);
+            Tick(SelectDelta(Time.deltaTime, Time.unscaledDeltaTime));
+        }
+
+        internal float SelectDelta(float deltaTime, float unscaledDeltaTime)
+        {
+            return _isUnscaled ? unscaledDeltaTime : deltaTime;
+        }
+
+        private static string FindProblem(SpriteClip clip)
+        {
+            if (clip.Frames == null || clip.Frames.Length == 0)
+            {
+                return "has no frames";
+            }
+
+            if (!(clip.FramesPerSecond > 0) || float.IsPositiveInfinity(clip.FramesPerSecond))
+            {
+                return "needs FramesPerSecond above 0";
+            }
+
+            return null;
         }
 
         private void Show(int frame)

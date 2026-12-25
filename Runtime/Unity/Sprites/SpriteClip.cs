@@ -14,6 +14,7 @@ namespace UniCore.Sprites
         [SerializeField] private float _framesPerSecond;
         [SerializeField] private bool _isLooping;
 
+        /// <summary>코드에서 동작을 만듭니다. 프레임과 초당 프레임 수는 Play할 때 검사합니다.</summary>
         public SpriteClip(string name, Sprite[] frames, float framesPerSecond, bool isLooping)
         {
             if (string.IsNullOrEmpty(name))
@@ -27,12 +28,16 @@ namespace UniCore.Sprites
             _isLooping = isLooping;
         }
 
+        /// <summary>묶음에서 찾는 이름입니다.</summary>
         public string Name => _name;
 
+        /// <summary>보여 줄 순서대로 놓은 스프라이트입니다.</summary>
         public Sprite[] Frames => _frames;
 
+        /// <summary>초당 프레임 수입니다.</summary>
         public float FramesPerSecond => _framesPerSecond;
 
+        /// <summary>끝나면 처음부터 다시 보여 주는지 알려 줍니다.</summary>
         public bool IsLooping => _isLooping;
     }
 }

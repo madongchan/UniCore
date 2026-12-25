@@ -8,7 +8,8 @@
 /Dev~/Temp/
 /Dev~/UserSettings/
 /Dev~/obj/
-/Dev~/Assets/
+/Dev~/Assets/*
+!/Dev~/Assets/.gitkeep
 /Dev~/ProjectSettings/*
 !/Dev~/ProjectSettings/ProjectVersion.txt
 /Dev~/*.csproj

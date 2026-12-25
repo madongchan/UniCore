@@ -7,9 +7,10 @@ namespace UniCore.Timing
     /// </summary>
     public sealed class Cooldown
     {
-        private double _readyAt;
+        private double _readyAtSeconds;
         private bool _isUsed;
 
+        /// <summary>기다리는 시간(초)을 정합니다. 0보다 큰 유한한 값이어야 합니다.</summary>
         public Cooldown(double durationSeconds)
         {
             if (!(durationSeconds > 0) || double.IsPositiveInfinity(durationSeconds))
@@ -37,7 +38,7 @@ namespace UniCore.Timing
                 throw new ArgumentOutOfRangeException(nameof(now), "Time must be a finite number.");
             }
 
-            return _isUsed ? Math.Max(0, Math.Min(DurationSeconds, _readyAt - now)) : 0;
+            return _isUsed ? Math.Max(0, Math.Min(DurationSeconds, _readyAtSeconds - now)) : 0;
         }
 
         /// <summary>진행 정도입니다. 방금 썼으면 0, 쓸 수 있으면 1입니다.</summary>
@@ -54,7 +55,7 @@ namespace UniCore.Timing
                 return false;
             }
 
-            _readyAt = now + DurationSeconds;
+            _readyAtSeconds = now + DurationSeconds;
             _isUsed = true;
             return true;
         }

@@ -90,17 +90,42 @@ namespace UniCore.Unity.Tests.Layout
 
             Refresh(new Rect(0f, 0f, 1000f, 1000f), 2000, 1000);
             AssertAnchors(0f, 0f, 0.5f, 1f);
+        }
 
+        [Test]
+        public void Refresh_OrientationAloneReapplies()
+        {
+            Refresh(Notched);
+            _rect.anchorMin = Vector2.zero;
             _rect.anchorMax = Vector2.one;
-            Refresh(new Rect(0f, 0f, 1000f, 1000f), 2000, 1000, ScreenOrientation.LandscapeLeft);
-            AssertAnchors(0f, 0f, 0.5f, 1f);
+
+            Refresh(Notched);
+            AssertAnchors(0f, 0f, 1f, 1f);
+
+            Refresh(Notched, orientation: ScreenOrientation.PortraitUpsideDown);
+            AssertAnchors(0.1f, 0.1f, 0.9f, 0.9f);
+        }
+
+        [Test]
+        public void OnEnable_ReappliesWithoutScreenChange()
+        {
+            _safeArea.Update();
+            Vector2 applied = _rect.anchorMin;
+            var moved = new Vector2(0.5f, 0.5f);
+            _rect.anchorMin = moved;
+
+            _safeArea.Update();
+            Assert.That(_rect.anchorMin, NUnit.Framework.Is.EqualTo(moved));
+
+            _safeArea.OnEnable();
+            Assert.That(_rect.anchorMin, NUnit.Framework.Is.EqualTo(applied));
         }
 
         [Test]
         public void ToggledOffEdge_IsNotApplied()
         {
             var serialized = new SerializedObject(_safeArea);
-            serialized.FindProperty("_appliesBottom").boolValue = false;
+            serialized.FindProperty("_isBottomApplied").boolValue = false;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             Refresh(Notched);
             AssertAnchors(0.1f, 0f, 0.9f, 0.9f);

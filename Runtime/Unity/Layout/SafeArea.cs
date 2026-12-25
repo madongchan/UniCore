@@ -9,10 +9,10 @@ namespace UniCore.Layout
     [RequireComponent(typeof(RectTransform))]
     public sealed class SafeArea : MonoBehaviour
     {
-        [SerializeField] private bool _appliesLeft = true;
-        [SerializeField] private bool _appliesRight = true;
-        [SerializeField] private bool _appliesBottom = true;
-        [SerializeField] private bool _appliesTop = true;
+        [SerializeField] private bool _isLeftApplied = true;
+        [SerializeField] private bool _isRightApplied = true;
+        [SerializeField] private bool _isBottomApplied = true;
+        [SerializeField] private bool _isTopApplied = true;
 
         private bool _isApplied;
         private Rect _area;
@@ -20,7 +20,7 @@ namespace UniCore.Layout
         private int _height;
         private ScreenOrientation _orientation;
 
-        internal static bool TryCalculateAnchors(Rect safeArea, int screenWidth, int screenHeight, bool appliesLeft, bool appliesRight, bool appliesBottom, bool appliesTop, out Vector2 anchorMin, out Vector2 anchorMax)
+        internal static bool TryCalculateAnchors(Rect safeArea, int screenWidth, int screenHeight, bool isLeftApplied, bool isRightApplied, bool isBottomApplied, bool isTopApplied, out Vector2 anchorMin, out Vector2 anchorMax)
         {
             anchorMin = Vector2.zero;
             anchorMax = Vector2.one;
@@ -29,22 +29,22 @@ namespace UniCore.Layout
                 return false;
             }
 
-            if (appliesLeft)
+            if (isLeftApplied)
             {
                 anchorMin.x = Mathf.Clamp01(safeArea.xMin / screenWidth);
             }
 
-            if (appliesRight)
+            if (isRightApplied)
             {
                 anchorMax.x = Mathf.Clamp01(safeArea.xMax / screenWidth);
             }
 
-            if (appliesBottom)
+            if (isBottomApplied)
             {
                 anchorMin.y = Mathf.Clamp01(safeArea.yMin / screenHeight);
             }
 
-            if (appliesTop)
+            if (isTopApplied)
             {
                 anchorMax.y = Mathf.Clamp01(safeArea.yMax / screenHeight);
             }
@@ -75,7 +75,7 @@ namespace UniCore.Layout
                 return;
             }
 
-            if (!TryCalculateAnchors(safeArea, screenWidth, screenHeight, _appliesLeft, _appliesRight, _appliesBottom, _appliesTop, out Vector2 anchorMin, out Vector2 anchorMax))
+            if (!TryCalculateAnchors(safeArea, screenWidth, screenHeight, _isLeftApplied, _isRightApplied, _isBottomApplied, _isTopApplied, out Vector2 anchorMin, out Vector2 anchorMax))
             {
                 return;
             }

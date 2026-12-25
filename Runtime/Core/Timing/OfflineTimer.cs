@@ -9,6 +9,7 @@ namespace UniCore.Timing
     {
         private readonly double _maxSeconds;
 
+        /// <summary>인정하는 최대 시간(초)을 정합니다. 0보다 커야 합니다.</summary>
         public OfflineTimer(double maxSeconds)
         {
             if (!(maxSeconds > 0))
