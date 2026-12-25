@@ -81,7 +81,7 @@ namespace UniCore.UI
         {
             if (popup == null)
             {
-                throw new ArgumentNullException(nameof(popup));
+                throw new ArgumentNullException(nameof(popup), "열 팝업을 넣으세요. Inspector 연결을 확인하세요.");
             }
 
             if (!popup.gameObject.scene.IsValid())

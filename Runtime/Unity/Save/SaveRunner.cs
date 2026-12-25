@@ -28,7 +28,7 @@ namespace UniCore.Save
         {
             if (store == null)
             {
-                throw new ArgumentNullException(nameof(store));
+                throw new ArgumentNullException(nameof(store), "맡길 저장소를 넣으세요.");
             }
 
             if (IndexOf(store) < 0)

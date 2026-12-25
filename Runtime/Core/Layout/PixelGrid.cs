@@ -39,12 +39,12 @@ namespace UniCore.Layout
         {
             if (float.IsNaN(value) || float.IsInfinity(value))
             {
-                throw new ArgumentOutOfRangeException(nameof(value), "Value must be a finite number.");
+                throw new ArgumentOutOfRangeException(nameof(value), "좌표는 유한한 수를 넣으세요.");
             }
 
             if (!(pixelsPerUnit > 0) || float.IsPositiveInfinity(pixelsPerUnit))
             {
-                throw new ArgumentOutOfRangeException(nameof(pixelsPerUnit), "Pixels per unit must be a finite number above 0.");
+                throw new ArgumentOutOfRangeException(nameof(pixelsPerUnit), "Sprite의 Pixels Per Unit처럼 0보다 큰 유한한 수를 넣으세요.");
             }
 
             return (float)Math.Floor((double)value * pixelsPerUnit + 0.5) / pixelsPerUnit;
@@ -54,7 +54,7 @@ namespace UniCore.Layout
         {
             if (value <= 0)
             {
-                throw new ArgumentOutOfRangeException(name, "Size must be above 0.");
+                throw new ArgumentOutOfRangeException(name, "화면과 최소 크기는 1 이상의 픽셀 수를 넣으세요.");
             }
         }
     }

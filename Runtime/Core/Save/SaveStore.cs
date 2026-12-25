@@ -32,7 +32,7 @@ namespace UniCore.Save
         {
             if (options == null)
             {
-                throw new ArgumentNullException(nameof(options));
+                throw new ArgumentNullException(nameof(options), "SaveOptions를 만들어 넣으세요.");
             }
 
             if (string.IsNullOrEmpty(options.Folder))
@@ -212,7 +212,7 @@ namespace UniCore.Save
         {
             if (data == null)
             {
-                throw new ArgumentNullException(nameof(data));
+                throw new ArgumentNullException(nameof(data), "바꿀 데이터를 넣으세요. 처음 상태는 TryDelete를 씁니다.");
             }
 
             ThrowIfLoading();

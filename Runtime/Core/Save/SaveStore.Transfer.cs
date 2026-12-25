@@ -31,7 +31,7 @@ namespace UniCore.Save
         {
             if (file == null)
             {
-                throw new ArgumentNullException(nameof(file));
+                throw new ArgumentNullException(nameof(file), "Export로 받은 바이트를 넣으세요.");
             }
 
             ThrowIfLoading();
@@ -73,7 +73,7 @@ namespace UniCore.Save
         {
             if (file == null)
             {
-                throw new ArgumentNullException(nameof(file));
+                throw new ArgumentNullException(nameof(file), "Export로 받은 바이트를 넣으세요.");
             }
 
             return Inspect(file, out data, out _) == SaveFileState.Good;

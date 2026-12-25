@@ -1,6 +1,6 @@
 {
   "name": "UniCore.Samples.Tests",
-  "references": ["UniCore.Unity", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["UniCore", "UniCore.Unity", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],
   "defineConstraints": ["UNITY_INCLUDE_TESTS"],

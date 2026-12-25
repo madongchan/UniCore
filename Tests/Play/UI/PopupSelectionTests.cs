@@ -62,6 +62,35 @@ namespace UniCore.UI
             Assert.AreSame(first, Selected);
         }
 
+        // 자동 내비게이션은 팝업 안의 버튼보다 가까운 뒤의 버튼을 고를 수 있다.
+        [UnityTest]
+        public IEnumerator AutomaticMovePicksBehind_GoesToPopupButtonThatWay()
+        {
+            PopupProbe popup = NewWithFirst<PopupProbe>(out GameObject right);
+            GameObject left = NewButton(popup, "Left");
+            Place(right, new Vector2(130f, 0f));
+            Place(left, new Vector2(-130f, 0f));
+            Place(_behind, new Vector2(60f, 30f));
+            Stack.Open(popup);
+
+            ExecuteEvents.Execute(right, new AxisEventData(_events) { moveDir = MoveDirection.Left }, ExecuteEvents.moveHandler);
+            Assert.AreSame(_behind, Selected);
+            yield return null;
+
+            Assert.AreSame(left, Selected);
+        }
+
+        private static void Place(GameObject item, Vector2 position)
+        {
+            if (!item.TryGetComponent(out RectTransform rect))
+            {
+                rect = item.AddComponent<RectTransform>();
+            }
+
+            rect.sizeDelta = new Vector2(10f, 10f);
+            rect.position = position;
+        }
+
         [UnityTest]
         public IEnumerator Outside_ReturnsToLastSelectionInside()
         {

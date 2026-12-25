@@ -221,12 +221,84 @@ namespace UniCore.UI
             }
             else if (!IsInOtherStack(current))
             {
-                GameObject target = Owns(_lastSelected) && CanSelect(_lastSelected) ? _lastSelected : _firstSelected;
+                // 열린 뒤 한 프레임이 지나기 전에 움직였으면 First Selected에서 출발한 것입니다.
+                GameObject from = Owns(_lastSelected) && CanSelect(_lastSelected) ? _lastSelected : _firstSelected;
+                GameObject target = StepInside(from, current);
                 if (CanSelect(target))
                 {
                     events.SetSelectedGameObject(target);
                 }
             }
+        }
+
+        // Unity의 자동 내비게이션은 팝업 뒤의 버튼을 더 가깝다고 고를 수 있어, 같은 방향의 팝업 안 버튼을 대신 고릅니다.
+        // 방향 이동이 아니었거나 그 방향에 없으면 from입니다. 선택이 밖으로 갔을 때만 부릅니다.
+        private GameObject StepInside(GameObject from, GameObject to)
+        {
+            if (from == null || !from.TryGetComponent(out Selectable start) || !TryGetMove(start, to, out Vector3 direction))
+            {
+                return from;
+            }
+
+            GameObject best = from;
+            float bestScore = 0f;
+            foreach (Selectable item in GetComponentsInChildren<Selectable>())
+            {
+                Vector3 toward = Center(item) - Center(start);
+                float dot = Vector3.Dot(direction, toward);
+                if (dot <= 0f || !item.IsInteractable() || item.navigation.mode == Navigation.Mode.None)
+                {
+                    continue;
+                }
+
+                // Unity의 자동 내비게이션처럼 방향이 맞고 가까울수록 높습니다.
+                float score = dot / toward.sqrMagnitude;
+                if (score > bestScore)
+                {
+                    best = item.gameObject;
+                    bestScore = score;
+                }
+            }
+
+            return best;
+        }
+
+        private static bool TryGetMove(Selectable start, GameObject to, out Vector3 direction)
+        {
+            direction = default;
+            if (!to.TryGetComponent(out Selectable target))
+            {
+                return false;
+            }
+
+            if (start.FindSelectableOnLeft() == target)
+            {
+                direction = Vector3.left;
+            }
+            else if (start.FindSelectableOnRight() == target)
+            {
+                direction = Vector3.right;
+            }
+            else if (start.FindSelectableOnUp() == target)
+            {
+                direction = Vector3.up;
+            }
+            else if (start.FindSelectableOnDown() == target)
+            {
+                direction = Vector3.down;
+            }
+            else
+            {
+                return false;
+            }
+
+            direction = start.transform.rotation * direction;
+            return true;
+        }
+
+        private static Vector3 Center(Selectable item)
+        {
+            return item.transform is RectTransform rect ? rect.TransformPoint(rect.rect.center) : item.transform.position;
         }
 
         // 다른 스택의 팝업이 위에 열린 것일 수 있어, 서로 선택을 빼앗지 않게 합니다.

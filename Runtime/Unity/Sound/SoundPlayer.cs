@@ -432,7 +432,7 @@ namespace UniCore.Sound
         {
             if (!(fadeSeconds >= 0f))
             {
-                throw new ArgumentOutOfRangeException(nameof(fadeSeconds));
+                throw new ArgumentOutOfRangeException(nameof(fadeSeconds), "페이드 시간은 0 이상의 초를 넣으세요.");
             }
         }
 

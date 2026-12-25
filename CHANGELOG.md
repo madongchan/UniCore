@@ -7,6 +7,7 @@
 - `IRewardedAd`, `FakeRewardedAd`가 `UniCore` 어셈블리로 옮겨졌습니다. 네임스페이스는 그대로입니다. asmdef에서 `UniCore.Unity`만 참조했다면 `UniCore`를 더합니다.
 - `ISaveStore`를 직접 구현했다면 `LastError` 속성을 더합니다.
 - 저장을 읽은 결과에 `SaveLoadStatus.Unreadable`이 생겼습니다. `TooNew`만 확인하던 곳에서 함께 처리합니다. 파일은 멀쩡하지만 게임 코드(`Migrations`, `Deserialize`, `IsValid`)가 실패한 경우이며, 이때는 저장하지 않습니다.
+- `PopupStack.Open`은 켜진 적이 없는 오브젝트의 스택이면 예외를 던집니다. 스택 오브젝트를 켠 뒤에 엽니다(꺼 둔 Canvas 아래에 두었다면 Canvas를 먼저 켭니다).
 - `_firstSelected`라는 직렬화 필드를 직접 둔 `Popup` 하위 클래스는 이름이 겹치므로 바꿉니다.
 
 ### 추가
@@ -28,6 +29,7 @@
 
 - First Selected가 있는 팝업이 열린 동안 코드로 선택을 팝업 밖에 옮기면 안으로 되돌립니다.
 - 메뉴 이름을 맞췄습니다: `Safe Area`, `Sprite Clip Player`, `Create > UniCore > Sound > Sound Settings`, `Create > UniCore > Sprites > Sprite Clip Set`. `SaveRunner`는 `UniCore > Save > Save Runner`에 있습니다. 씬과 에셋은 그대로입니다.
+- 잘못 썼을 때의 예외 문구가 고치는 방법을 담은 한국어로 바뀌었습니다.
 - `PressButton`이 키보드와 게임패드의 Submit에도 작아졌다가 돌아옵니다.
 - `SaveRunner`가 쓰기 실패를 Console에 예외로 남깁니다(성공할 때까지 한 번). 실패를 일부러 만드는 게임 시험은 이 로그를 받습니다.
 - 실패한 쓰기는 1, 2, 4초로 간격을 늘려 최대 60초마다 다시 시도합니다.

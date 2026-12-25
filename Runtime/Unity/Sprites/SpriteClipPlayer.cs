@@ -57,7 +57,7 @@ namespace UniCore.Sprites
         {
             if (clipName == null)
             {
-                throw new ArgumentNullException(nameof(clipName));
+                throw new ArgumentNullException(nameof(clipName), "재생할 동작 이름을 넣으세요.");
             }
 
             if (_isPlaying && clipName == Current)

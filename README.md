@@ -76,6 +76,8 @@ Unity 6000.3 이상이 필요합니다. Package Manager에서 **Add package from
 https://github.com/madongchan/UniCore.git#v0.3.0
 ```
 
+asmdef를 쓰는 게임은 `UniCore`와 `UniCore.Unity`를 참조에 더합니다.
+
 `Packages/manifest.json`에 직접 적어도 됩니다.
 
 ```json
@@ -111,14 +113,13 @@ public class GameSave : MonoBehaviour
     {
         _store = SaveStores.Create<GameData>("game.sav");
         SaveLoadStatus status = _store.Load();
+        // 결과를 보기 전에 맡깁니다. 읽지 못한 저장은 쓰지 않고, TryDelete로 지운 뒤에는 다시 씁니다.
+        gameObject.AddComponent<SaveRunner>().Add(_store);
         if (status == SaveLoadStatus.TooNew || status == SaveLoadStatus.Unreadable)
         {
             // 파일은 멀쩡하지만 읽지 못해 저장하지 않습니다. 업데이트를 안내하거나 원인을 고쳐야 합니다.
-            Debug.LogError(_store.LastError);
-            return;
+            Debug.LogWarning("저장을 읽지 못함: " + status);
         }
-
-        gameObject.AddComponent<SaveRunner>().Add(_store);
     }
 
     public void AddGold(int amount)
@@ -127,12 +128,13 @@ public class GameSave : MonoBehaviour
         _store.MarkDirty();
     }
 
-    // 처음부터 다시 하기. 지우지 못하면 false입니다.
+    // 처음부터 다시 하기. 되돌릴 수 없고 더 새 버전의 저장도 지우므로, 플레이어에게 확인받은 뒤에만 부릅니다.
+    // 지우지 못하면 false입니다.
     public bool TryResetSave() => _store.TryDelete();
 }
 ```
 
-팝업과 누름 버튼: 라이브러리는 입력을 읽지 않습니다. 뒤로 가기를 받은 게임 코드가 `Back()`을 부릅니다.
+팝업과 누름 버튼: Canvas에 `PopupStack`을, 꺼 둔 팝업 오브젝트에 `Popup`을, 여는 버튼에 `PressButton`을 붙이고 Inspector에서 `Lobby`에 연결합니다. 라이브러리는 입력을 읽지 않으므로 `Back()`은 뒤로 가기를 받은 게임의 입력 코드가 부릅니다(샘플의 [`SampleInput.cs`](Samples~/MainScreen/SampleInput.cs) 참고). `ScreenTransition`이 화면을 덮는 동안에는 부르지 않습니다.
 
 ```csharp
 using UniCore.UI;

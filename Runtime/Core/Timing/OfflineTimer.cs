@@ -14,7 +14,7 @@ namespace UniCore.Timing
         {
             if (!(maxSeconds > 0))
             {
-                throw new ArgumentOutOfRangeException(nameof(maxSeconds), "Max must be above 0.");
+                throw new ArgumentOutOfRangeException(nameof(maxSeconds), "최대 시간은 0보다 큰 초 값을 넣으세요.");
             }
 
             _maxSeconds = maxSeconds;
@@ -37,12 +37,12 @@ namespace UniCore.Timing
         {
             if (lastSeenUtc.Kind != DateTimeKind.Utc)
             {
-                throw new ArgumentException("Time must be DateTimeKind.Utc.", nameof(lastSeenUtc));
+                throw new ArgumentException("DateTime.UtcNow처럼 UTC 시각을 넣으세요.", nameof(lastSeenUtc));
             }
 
             if (nowUtc.Kind != DateTimeKind.Utc)
             {
-                throw new ArgumentException("Time must be DateTimeKind.Utc.", nameof(nowUtc));
+                throw new ArgumentException("DateTime.UtcNow처럼 UTC 시각을 넣으세요.", nameof(nowUtc));
             }
 
             double elapsed = (nowUtc - lastSeenUtc).TotalSeconds;

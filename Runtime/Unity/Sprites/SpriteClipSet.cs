@@ -27,7 +27,7 @@ namespace UniCore.Sprites
         {
             if (clips == null)
             {
-                throw new ArgumentNullException(nameof(clips));
+                throw new ArgumentNullException(nameof(clips), "동작 목록을 넣으세요.");
             }
 
             var copy = new SpriteClip[clips.Count];
@@ -58,7 +58,7 @@ namespace UniCore.Sprites
         {
             if (name == null)
             {
-                throw new ArgumentNullException(nameof(name));
+                throw new ArgumentNullException(nameof(name), "찾을 동작 이름을 넣으세요.");
             }
 
             for (int i = 0; i < _clips.Length; i++)

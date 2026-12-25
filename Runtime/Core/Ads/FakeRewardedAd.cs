@@ -12,7 +12,7 @@ namespace UniCore.Ads
         {
             if (outcome != AdOutcome.Rewarded && outcome != AdOutcome.Closed && outcome != AdOutcome.Failed)
             {
-                throw new ArgumentOutOfRangeException(nameof(outcome));
+                throw new ArgumentOutOfRangeException(nameof(outcome), "Rewarded, Closed, Failed 가운데 하나를 넣으세요.");
             }
 
             _outcome = outcome;

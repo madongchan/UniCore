@@ -27,6 +27,7 @@ namespace UniCore.Samples
         [SerializeField] private PressButton _openGift;
         [SerializeField] private PressButton _reset;
         [SerializeField] private ScreenTransition _transition;
+        [SerializeField] private ConfirmDialog _confirm;
 
         private readonly RefillTimer _heartTimer = new RefillTimer(capacity: 5, intervalSeconds: 10);
         private readonly RefillTimer _giftTimer = new RefillTimer(capacity: 1, intervalSeconds: 30);
@@ -133,9 +134,17 @@ namespace UniCore.Samples
             Say($"선물로 코인 {Format(GiftCoins)}개를 받았습니다.");
         }
 
-        // 화면을 덮은 동안 저장을 지웁니다. 덮여 있는 동안에는 입력도 막힙니다.
+        // 지우면 되돌릴 수 없고 더 새 버전의 저장도 사라지므로 먼저 묻습니다.
+        // 지우는 것은 화면을 덮은 동안 합니다. 덮여 있는 동안에는 입력도 막힙니다.
         private async void Restart()
         {
+            bool isYes = await _confirm.AskAsync("저장을 지우고 처음부터 시작할까요?");
+            // 기다리는 동안 씬이 바뀌어 없어졌을 수 있습니다.
+            if (this == null || !isYes)
+            {
+                return;
+            }
+
             await _transition.TryRunAsync(async () =>
             {
                 if (!_store.TryDelete())
@@ -163,11 +172,27 @@ namespace UniCore.Samples
                 return "저장 파일이 손상되어 처음부터 시작합니다.";
             }
 
+            return GiveOfflineCoins() ?? "어서 오세요!";
+        }
+
+        // 백그라운드에서 돌아올 때도 줍니다.
+        private void OnApplicationPause(bool paused)
+        {
+            string message = paused ? null : GiveOfflineCoins();
+            if (message != null)
+            {
+                Say(message);
+            }
+        }
+
+        // 줄 것이 없으면 null. 준 뒤에는 마지막 시각을 새로 적어 두 번 주지 않습니다.
+        private string GiveOfflineCoins()
+        {
             OfflineResult away = _offlineTimer.Measure(Data.lastSeenUtcTicks, DateTime.UtcNow);
             long reward = (long)away.ElapsedSeconds * CoinsPerOfflineSecond;
             if (reward <= 0)
             {
-                return "어서 오세요!";
+                return null;
             }
 
             TryChangeCoins(reward);

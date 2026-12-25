@@ -35,7 +35,7 @@ namespace UniCore.Transition
         {
             if (work == null)
             {
-                throw new ArgumentNullException(nameof(work));
+                throw new ArgumentNullException(nameof(work), "화면을 덮은 동안 할 일을 넣으세요.");
             }
 
             CheckFade(fadeSeconds);

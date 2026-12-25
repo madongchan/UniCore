@@ -45,17 +45,15 @@ public class GameSave : MonoBehaviour
         });
 
         SaveLoadStatus status = _store.Load();
+        _store.SaveFailed += error => Debug.LogWarning("저장 실패: " + error.Message);
+        // 결과를 보기 전에 맡깁니다. 읽지 못한 저장은 쓰지 않고, TryDelete로 지운 뒤에는 다시 씁니다.
+        gameObject.AddComponent<SaveRunner>().Add(_store);
         if (status == SaveLoadStatus.TooNew || status == SaveLoadStatus.Unreadable)
         {
             // 아무것도 저장되지 않으므로 게임을 멈추고 업데이트를 안내합니다.
-            Debug.LogException(_store.LastError);
             Time.timeScale = 0f;
             updateRequiredPanel.SetActive(true);
-            return;
         }
-
-        _store.SaveFailed += error => Debug.LogWarning("저장 실패: " + error.Message);
-        gameObject.AddComponent<SaveRunner>().Add(_store);
     }
 
     public void AddGold(int amount)

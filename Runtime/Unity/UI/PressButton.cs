@@ -245,7 +245,7 @@ namespace UniCore.UI
         {
             if (!(value >= 0f))
             {
-                throw new ArgumentOutOfRangeException(nameof(value));
+                throw new ArgumentOutOfRangeException(nameof(value), "0 이상의 수를 넣으세요.");
             }
 
             return value;

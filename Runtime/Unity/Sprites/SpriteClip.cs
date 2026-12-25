@@ -27,7 +27,7 @@ namespace UniCore.Sprites
             }
 
             _name = name;
-            _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+            _frames = frames ?? throw new ArgumentNullException(nameof(frames), "동작의 Sprite 배열을 넣으세요.");
             _framesPerSecond = framesPerSecond;
             _isLooping = isLooping;
         }

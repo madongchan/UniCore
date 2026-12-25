@@ -2,7 +2,11 @@
   "name": "com.madongchan.unicore",
   "version": "0.3.0",
   "displayName": "UniCore",
-  "description": "저장, 보상형 광고, 시간, 화면 맞춤, 동작 재생, 오브젝트 풀, 팝업, 소리를 담은 Unity 게임용 패키지",
+  "description": "저장, 시간과 차는 값, 팝업과 입력 막기, 화면 덮기, 알림 점, 글자 만들기와 뽑기, 화면 맞춤, 동작 재생, 오브젝트 풀, 소리, 보상형 광고를 담은 Unity 게임용 패키지",
+  "author": {
+    "name": "madongchan",
+    "url": "https://github.com/madongchan"
+  },
   "unity": "6000.3",
   "documentationUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/README.md",
   "changelogUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/CHANGELOG.md",

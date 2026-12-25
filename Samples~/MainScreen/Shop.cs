@@ -12,15 +12,12 @@ namespace UniCore.Samples
         [SerializeField] private MainScreen _main;
         [SerializeField] private PopupStack _stack;
         [SerializeField] private Popup _shop;
-        [SerializeField] private Popup _confirm;
+        [SerializeField] private ConfirmDialog _confirm;
         [SerializeField] private Text _owned;
-        [SerializeField] private Text _question;
         [SerializeField] private PressButton _openShop;
         [SerializeField] private PressButton _buyCarrot;
         [SerializeField] private PressButton _buySeed;
         [SerializeField] private PressButton _close;
-        [SerializeField] private PressButton _yes;
-        [SerializeField] private PressButton _no;
 
         private void Awake()
         {
@@ -28,8 +25,6 @@ namespace UniCore.Samples
             _buyCarrot.onClick.AddListener(() => Buy("당근", 300, () => _main.Data.carrots++));
             _buySeed.onClick.AddListener(() => Buy("해바라기씨", 1200, () => _main.Data.seeds++));
             _close.onClick.AddListener(_shop.Close);
-            _yes.onClick.AddListener(_confirm.Confirm);
-            _no.onClick.AddListener(_confirm.Close);
         }
 
         private void Open()
@@ -41,8 +36,8 @@ namespace UniCore.Samples
         private async void Buy(string item, long price, Action receive)
         {
             // 받침에 따라 "당근을", "해바라기씨를"로 붙습니다.
-            _question.text = $"{KoreanParticle.Attach(item, ParticlePair.Object)} 코인 {price}개에 살까요?";
-            bool isYes = await _stack.OpenForResultAsync(_confirm);
+            string question = $"{KoreanParticle.Attach(item, ParticlePair.Object)} 코인 {price}개에 살까요?";
+            bool isYes = await _confirm.AskAsync(question);
             // 기다리는 동안 씬이 바뀌어 없어졌을 수 있습니다.
             if (this == null || !isYes)
             {

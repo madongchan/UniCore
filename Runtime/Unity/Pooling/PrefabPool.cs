@@ -34,12 +34,12 @@ namespace UniCore.Pooling
         {
             if (prefab == null)
             {
-                throw new ArgumentNullException(nameof(prefab));
+                throw new ArgumentNullException(nameof(prefab), "풀에서 만들 프리팹을 넣으세요. Inspector 연결을 확인하세요.");
             }
 
             if (maxInactiveCount < 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(maxInactiveCount));
+                throw new ArgumentOutOfRangeException(nameof(maxInactiveCount), "0 이상을 넣으세요.");
             }
 
             if (prewarmCount < 0 || prewarmCount > maxInactiveCount)
@@ -206,7 +206,7 @@ namespace UniCore.Pooling
         {
             if ((object)instance == null)
             {
-                throw new ArgumentNullException(nameof(instance));
+                throw new ArgumentNullException(nameof(instance), "Get으로 꺼낸 것을 넣으세요.");
             }
 
             if (_isDisposed)

@@ -15,7 +15,7 @@ namespace UniCore.Timing
         {
             if (!(durationSeconds > 0) || double.IsPositiveInfinity(durationSeconds))
             {
-                throw new ArgumentOutOfRangeException(nameof(durationSeconds), "Duration must be a finite number above 0.");
+                throw new ArgumentOutOfRangeException(nameof(durationSeconds), "대기 시간은 0보다 큰 초 값을 넣으세요.");
             }
 
             DurationSeconds = durationSeconds;
@@ -35,7 +35,7 @@ namespace UniCore.Timing
         {
             if (double.IsNaN(now) || double.IsInfinity(now))
             {
-                throw new ArgumentOutOfRangeException(nameof(now), "Time must be a finite number.");
+                throw new ArgumentOutOfRangeException(nameof(now), "Time.timeAsDouble처럼 유한한 초 값을 넣으세요.");
             }
 
             if (!_isUsed)
