@@ -4,7 +4,7 @@
 
 A Unity library for the code you keep rewriting in every game: build it properly once, then reuse it. (Docs are in Korean.)
 
-![Unity 6000.3 이상](https://img.shields.io/badge/Unity-6000.3%2B-222222?logo=unity) ![버전 0.2.0](https://img.shields.io/badge/version-0.2.0-2f6fde) [![MIT 라이선스](https://img.shields.io/badge/license-MIT-2e8b57)](LICENSE.md)
+![Unity 6000.3 이상](https://img.shields.io/badge/Unity-6000.3%2B-222222?logo=unity) ![버전 0.3.0](https://img.shields.io/badge/version-0.3.0-2f6fde) [![MIT 라이선스](https://img.shields.io/badge/license-MIT-2e8b57)](LICENSE.md)
 
 ![PressButton을 두 번 눌러 한 번만 실행되고, PopupStack이 팝업 두 개를 열었다가 하나씩 닫고, SpriteClipPlayer가 도트 고양이를 걷고 뛰게 하는 움직이는 그림](Documentation~/images/demo.gif)
 
@@ -50,7 +50,7 @@ PC에서만 쓰는 기능은 아직 없고, 나중에 더합니다.
 
 | 환경 | 상태 |
 |---|---|
-| Windows 플레이어 (Mono) | PlayMode 시험 59개 통과. EditMode 시험 144개를 옮겨 돌리면 141개 통과(남은 3개는 Editor의 즉시 파괴를 전제한 풀 시험). IL2CPP는 확인하지 않았습니다 |
+| Windows 플레이어 (Mono) | 0.2.0에서 확인: PlayMode 시험 59개 통과. EditMode 시험 144개를 옮겨 돌리면 141개 통과(남은 3개는 Editor의 즉시 파괴를 전제한 풀 시험). IL2CPP는 확인하지 않았습니다 |
 | Unity Editor (Windows) | 자동 시험 통과 |
 | Android | 가상 기기에서 보상형 광고만 확인했습니다(OpenGL ES, 시험용 광고, 보상 한 번 지급). 나머지 기능과 실제 폰은 확인하지 않았습니다 |
 | macOS, Linux, iOS, WebGL, 콘솔 | 확인하지 않았습니다 |
@@ -62,16 +62,16 @@ PC에서만 쓰는 기능은 아직 없고, 나중에 더합니다.
 Unity 6000.3 이상이 필요합니다. Package Manager에서 **Add package from git URL**을 고르고 아래 주소를 넣습니다.
 
 ```
-https://github.com/madongchan/UniCore.git#v0.2.0
+https://github.com/madongchan/UniCore.git#v0.3.0
 ```
 
 `Packages/manifest.json`에 직접 적어도 됩니다.
 
 ```json
-"com.madongchan.unicore": "https://github.com/madongchan/UniCore.git#v0.2.0"
+"com.madongchan.unicore": "https://github.com/madongchan/UniCore.git#v0.3.0"
 ```
 
-버전은 git 태그(`v0.2.0`)로 구분합니다. 새 버전을 쓰려면 주소 끝 태그를 바꿉니다. 태그를 바꾸기 전에는 게임에 변화가 없습니다.
+버전은 git 태그(`v0.3.0`)로 구분합니다. 새 버전을 쓰려면 주소 끝 태그를 바꿉니다. 태그를 바꾸기 전에는 게임에 변화가 없습니다.
 
 ## 짧게 써 보기
 
@@ -142,7 +142,7 @@ public class Lobby : MonoBehaviour
 
 - 외부 패키지를 쓰지 않습니다. 의존성은 Unity의 uGUI, 오디오, JSON 직렬화뿐입니다.
 - 저장, 광고 결과, 시간, 도트 배율의 핵심 계산(`Runtime/Core`)은 `UnityEngine` 없이 컴파일됩니다.
-- 0.2.0에서 .NET 시험 117개, Unity EditMode 185개, PlayMode 59개가 모두 통과했습니다. Unity 시험은 6000.3과 6000.7에서 돌렸습니다.
+- 0.3.0에서 .NET 시험 121개, Unity EditMode 208개, PlayMode 76개가 모두 통과했습니다. Unity 시험은 6000.3과 6000.7에서 돌렸습니다.
 
 ## 들어 있지 않은 것
 
