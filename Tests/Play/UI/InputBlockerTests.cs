@@ -22,8 +22,7 @@ namespace UniCore.UI
         public void SetUp()
         {
             _events = Create("Events", typeof(EventSystem), typeof(StandaloneInputModule)).GetComponent<EventSystem>();
-            _input = _events.gameObject.AddComponent<FakeInput>();
-            _events.GetComponent<StandaloneInputModule>().inputOverride = _input;
+            _input = FakeInput.AddTo(_events);
             _blocker = Create("Blocker").AddComponent<InputBlocker>();
 
             GameObject canvas = Create("Canvas", typeof(Canvas), typeof(GraphicRaycaster));
@@ -56,14 +55,6 @@ namespace UniCore.UI
             return item;
         }
 
-        private IEnumerator Submit()
-        {
-            yield return null;
-            _input.SubmitDown = true;
-            yield return null;
-            _input.SubmitDown = false;
-        }
-
         private GameObject TopAtCenter()
         {
             var pointer = new PointerEventData(_events) { position = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) };
@@ -75,21 +66,21 @@ namespace UniCore.UI
         [UnityTest]
         public IEnumerator Blocked_SubmitDoesNotClick_UntilLastHandleDisposed()
         {
-            yield return Submit();
+            yield return _input.Submit();
             Assert.AreEqual(1, _clicks, "막기 전에는 눌려야 합니다.");
 
             IDisposable first = _blocker.Block("first");
             IDisposable second = _blocker.Block("second");
             first.Dispose();
             first.Dispose();
-            yield return Submit();
+            yield return _input.Submit();
 
             Assert.IsTrue(_blocker.IsBlocking);
             CollectionAssert.AreEqual(new[] { "second" }, _blocker.Reasons);
             Assert.AreEqual(1, _clicks);
 
             second.Dispose();
-            yield return Submit();
+            yield return _input.Submit();
 
             Assert.IsFalse(_blocker.IsBlocking);
             Assert.AreEqual(2, _clicks);
@@ -145,6 +136,68 @@ namespace UniCore.UI
             Assert.IsFalse(_events.sendNavigationEvents);
             Assert.IsTrue(TopAtCenter().transform.IsChildOf(_blocker.transform));
             block.Dispose();
+        }
+
+        [UnityTest]
+        public IEnumerator ClickOnCover_SelectionComesBackAfterLastRelease()
+        {
+            GameObject button = _events.currentSelectedGameObject;
+            IDisposable first = _blocker.Block("first");
+            IDisposable second = _blocker.Block("second");
+            yield return _input.Click();
+            Assert.IsNull(_events.currentSelectedGameObject, "덮개 클릭은 선택을 비웁니다.");
+
+            first.Dispose();
+            Assert.IsNull(_events.currentSelectedGameObject);
+            second.Dispose();
+
+            Assert.AreSame(button, _events.currentSelectedGameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator SelectedWhileBlocked_IsTheOneKept()
+        {
+            GameObject other = Create("Other");
+            IDisposable block = _blocker.Block("x");
+            _events.SetSelectedGameObject(other);
+            yield return _input.Click();
+
+            block.Dispose();
+
+            Assert.AreSame(other, _events.currentSelectedGameObject);
+        }
+
+        [Test]
+        public void SelectedAtRelease_IsNotReplaced()
+        {
+            GameObject other = Create("Other");
+            IDisposable block = _blocker.Block("x");
+            _events.SetSelectedGameObject(other);
+
+            block.Dispose();
+
+            Assert.AreSame(other, _events.currentSelectedGameObject);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void UnusableAtRelease_IsNotSelectedAgain(bool isHidden)
+        {
+            GameObject button = _events.currentSelectedGameObject;
+            IDisposable block = _blocker.Block("x");
+            _events.SetSelectedGameObject(null);
+            if (isHidden)
+            {
+                button.SetActive(false);
+            }
+            else
+            {
+                button.GetComponent<Button>().interactable = false;
+            }
+
+            block.Dispose();
+
+            Assert.IsNull(_events.currentSelectedGameObject);
         }
 
         [Test]

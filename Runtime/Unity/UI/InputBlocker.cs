@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace UniCore.UI
 {
@@ -18,6 +19,8 @@ namespace UniCore.UI
         private readonly List<Handle> _handles = new List<Handle>();
         private readonly List<EventSystem> _muted = new List<EventSystem>();
         private GameObject _cover;
+        private GameObject _selected;
+        private bool _isOn;
 
         /// <summary>막고 있는지. 뒤로 가기 같은 게임의 입력은 이 값을 보고 직접 건너뛰세요.</summary>
         public bool IsBlocking => _handles.Count > 0;
@@ -56,12 +59,13 @@ namespace UniCore.UI
             return handle;
         }
 
-        // 막는 동안 새 씬의 EventSystem이 생길 수 있어 다시 확인합니다.
+        // 막는 동안 새 씬의 EventSystem이 생기거나 게임이 선택을 바꿀 수 있어 다시 확인합니다.
         private void Update()
         {
             if (IsBlocking)
             {
                 Mute();
+                RememberSelection();
             }
         }
 
@@ -105,14 +109,47 @@ namespace UniCore.UI
                 _cover.SetActive(isOn);
             }
 
+            bool wasOn = _isOn;
+            _isOn = isOn;
             if (isOn)
             {
                 Mute();
+                RememberSelection();
             }
-            else
+            else if (wasOn)
             {
                 Unmute();
+                RestoreSelection();
             }
+        }
+
+        // 덮개를 누르면 uGUI가 선택을 비우므로, 마지막으로 선택돼 있던 것을 기억합니다.
+        private void RememberSelection()
+        {
+            EventSystem events = EventSystem.current;
+            if (events != null && events.currentSelectedGameObject != null)
+            {
+                _selected = events.currentSelectedGameObject;
+            }
+        }
+
+        private void RestoreSelection()
+        {
+            GameObject target = _selected;
+            _selected = null;
+            EventSystem events = EventSystem.current;
+            if (events == null || events.alreadySelecting || events.currentSelectedGameObject != null)
+            {
+                return;
+            }
+
+            if (target == null || !target.activeInHierarchy
+                || (target.TryGetComponent(out Selectable selectable) && !selectable.IsInteractable()))
+            {
+                return;
+            }
+
+            events.SetSelectedGameObject(target);
         }
 
         // EventSystem을 끄면 current와 선택을 잃으므로 이동과 Submit만 끕니다.

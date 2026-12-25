@@ -48,7 +48,7 @@ public class Title : MonoBehaviour
 | 이미 진행 중 | 아무것도 하지 않고 `false` |
 | 빌드 목록에 없는 씬 | 덮지 않고 에러 로그와 `false` |
 | `work`가 예외를 던짐 | 예외 로그를 남기고 연 뒤 `false` |
-| 도중에 전환 오브젝트가 없어짐 | `false`. 덮개도 함께 없어집니다 |
+| 도중에 전환 오브젝트가 없어짐 | `false`. 덮개도 함께 없어집니다. `work` 중이었다면 `work`가 끝난 뒤에 옵니다 |
 
 `work`가 `null`, 씬 이름이 빔, 페이드 시간이 음수, 오브젝트가 꺼짐, `DontDestroyOnLoad`가 아닌데 `TryLoadAsync`를 부름은 바로 예외입니다.
 

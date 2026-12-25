@@ -22,6 +22,8 @@ namespace UniCore.UI
 
         private AwaitableCompletionSource<bool> _result;
         private bool _isConfirmed;
+        private CanvasGroup _lockedGroup;
+        private bool _wasInteractable;
 
         private GameObject _previousSelected;
 
@@ -79,7 +81,9 @@ namespace UniCore.UI
 
         /// <summary>
         /// 닫기 애니메이션을 재생합니다. 끝날 때까지 팝업은 켜진 채 스택에 남습니다. null이면 바로 닫습니다.
-        /// cancel은 애니메이션을 기다리지 않고 닫힐 때 취소됩니다. 예외를 던지면 로그를 남기고 닫습니다.
+        /// 그동안 CanvasGroup의 interactable을 꺼서(없으면 붙입니다) 버튼이 눌리지 않고, 닫히면 원래 값으로 돌립니다.
+        /// cancel은 닫기가 끝날 때 취소됩니다. 애니메이션이 끝난 직후에도, 기다리지 않고 닫힐 때도 그렇습니다.
+        /// 예외를 던지면 로그를 남기고 닫습니다.
         /// 시간이 멈춰도 닫히게 Time.unscaledDeltaTime을 쓰세요.
         /// </summary>
         protected virtual Awaitable PlayCloseAsync(CancellationToken cancel)
@@ -109,19 +113,41 @@ namespace UniCore.UI
 
         internal Awaitable StartCloseAnimation(CancellationToken cancel)
         {
+            // 애니메이션 코드가 바꾸기 전의 값을 기억합니다.
+            _wasInteractable = !TryGetComponent(out CanvasGroup group) || group.interactable;
             Awaitable animation = null;
             Listeners.Call(() => animation = PlayCloseAsync(cancel), this);
             return animation;
         }
 
+        // Selectable만 막고 덮개 노릇(blocksRaycasts)은 둬서, 클릭이 뒤의 화면으로 새지 않게 합니다.
+        internal void LockInput()
+        {
+            if (!TryGetComponent(out _lockedGroup))
+            {
+                _lockedGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+
+            _lockedGroup.interactable = false;
+        }
+
         internal void StopClosing()
         {
             CancellationTokenSource closing = Closing;
-            Closing = null;
-            if (closing != null)
+            if (closing == null)
             {
-                Listeners.Call(closing.Cancel, this);
+                return;
             }
+
+            Closing = null;
+            if (_lockedGroup != null)
+            {
+                _lockedGroup.interactable = _wasInteractable;
+                _lockedGroup = null;
+            }
+
+            Listeners.Call(closing.Cancel, this);
+            closing.Dispose();
         }
 
         internal void Await(AwaitableCompletionSource<bool> result)

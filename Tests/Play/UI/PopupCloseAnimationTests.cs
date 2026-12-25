@@ -59,20 +59,66 @@ namespace UniCore.UI
         }
 
         [Test]
-        public void CloseAll_DuringAnimation_ClosesTheRest()
+        public void CloseAll_FinishesClosingPopupAtOnce_OthersAnimate()
         {
-            PopupProbe below = NewPopup<PopupProbe>("Below");
-            Stack.Open(below);
+            AnimatedPopup below = Open("Below");
             AnimatedPopup popup = Open();
             popup.Close();
 
             Stack.CloseAll();
 
-            Assert.IsFalse(below.IsOpen);
-            Assert.IsTrue(popup.IsClosing);
-            popup.Animation.SetResult();
             AssertClosed(popup);
+            Assert.IsTrue(popup.Token.IsCancellationRequested);
+            Assert.IsTrue(below.IsClosing);
+            below.Animation.SetResult();
             Assert.AreEqual(0, Stack.Count);
+        }
+
+        [Test]
+        public void Finished_DisposesCancelSource()
+        {
+            AnimatedPopup popup = Open();
+            popup.Close();
+
+            popup.Animation.SetResult();
+
+            Assert.IsTrue(popup.Token.IsCancellationRequested);
+            Assert.Throws<ObjectDisposedException>(() => _ = popup.Token.WaitHandle);
+        }
+
+        [UnityTest]
+        public IEnumerator AnimationFailedFromAnotherThread_StillCloses()
+        {
+            AnimatedPopup popup = Open();
+            popup.Close();
+            LogAssert.Expect(LogType.Exception, new Regex("boom"));
+
+            System.Threading.Tasks.Task.Run(() => popup.Animation.SetException(new InvalidOperationException("boom")));
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (popup.IsOpen && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            AssertClosed(popup);
+        }
+
+        [UnityTest]
+        public IEnumerator AnimationThrowsOnBackgroundThread_StillCloses()
+        {
+            BackgroundThrowPopup popup = NewPopup<BackgroundThrowPopup>();
+            Stack.Open(popup);
+            LogAssert.Expect(LogType.Exception, new Regex("boom"));
+
+            popup.Close();
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (popup.IsOpen && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            Assert.IsFalse(popup.IsOpen);
+            Assert.IsFalse(popup.gameObject.activeSelf);
         }
 
         [Test]

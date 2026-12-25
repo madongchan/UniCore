@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace UniCore.UI
@@ -103,6 +104,25 @@ namespace UniCore.UI
 
             yield return Finish(result, _results);
             CollectionAssert.AreEqual(new[] { true }, _results);
+        }
+
+        // popup.md가 알려 주는 확인 방법이 맞는지 봅니다.
+        [UnityTest]
+        public IEnumerator SceneUnload_WaiterSeesSceneNotLoaded()
+        {
+            Scene scene = SceneManager.CreateScene("UniCoreUnload");
+            PopupProbe popup = NewPopup<PopupProbe>();
+            popup.transform.SetParent(null);
+            SceneManager.MoveGameObjectToScene(popup.gameObject, scene);
+            SceneManager.MoveGameObjectToScene(Stack.gameObject, scene);
+            GameObject waiter = Stack.gameObject;
+            var loaded = new List<bool>();
+            Awaitable<bool>.Awaiter result = Stack.OpenForResultAsync(popup).GetAwaiter();
+            result.OnCompleted(() => loaded.Add(waiter.scene.isLoaded));
+
+            yield return SceneManager.UnloadSceneAsync(scene);
+
+            CollectionAssert.AreEqual(new[] { false }, loaded);
         }
 
         [Test]

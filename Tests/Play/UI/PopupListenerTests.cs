@@ -88,5 +88,19 @@ namespace UniCore.UI
 
             Assert.IsFalse(popup.IsOpen);
         }
+
+        [Test]
+        public void Open_OnStackNeverActivated_Throws()
+        {
+            GameObject item = Create("Sleeping");
+            item.SetActive(false);
+            var stack = item.AddComponent<PopupStack>();
+            PopupProbe popup = NewPopup<PopupProbe>();
+
+            var error = Assert.Throws<InvalidOperationException>(() => stack.Open(popup));
+
+            StringAssert.Contains("켜진 적", error.Message);
+            Assert.IsFalse(popup.gameObject.activeSelf);
+        }
     }
 }

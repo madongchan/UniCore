@@ -39,6 +39,7 @@ public class Shop : MonoBehaviour
 
 - 마우스와 터치: 가장 위에 투명한 캔버스를 덮습니다.
 - 키보드와 게임패드: `EventSystem.sendNavigationEvents`를 꺼 방향 이동, Submit, Cancel을 막습니다. 선택과 `EventSystem.current`는 그대로입니다. 원래 꺼 두었던 EventSystem은 풀어도 켜지 않습니다.
+- 덮개를 누르면 uGUI가 선택을 비웁니다. 마지막 막기가 풀릴 때 아무것도 선택돼 있지 않으면, 마지막으로 선택돼 있던 것을 다시 선택합니다(켜져 있고 누를 수 있을 때).
 - 막는 동안 씬과 함께 새로 생긴 EventSystem도 막습니다.
 
 ## 막지 못하는 것

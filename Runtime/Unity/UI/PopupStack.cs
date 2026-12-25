@@ -11,6 +11,7 @@ namespace UniCore.UI
     {
         private readonly List<Popup> _popups = new List<Popup>();
         private bool _isDestroyed;
+        private bool _isAwake;
 
         /// <summary>열려 있는 팝업 수.</summary>
         public int Count => _popups.Count;
@@ -35,6 +36,11 @@ namespace UniCore.UI
                     Release(_popups[i]);
                 }
             }
+        }
+
+        private void Awake()
+        {
+            _isAwake = true;
         }
 
         private void OnDestroy()
@@ -76,6 +82,12 @@ namespace UniCore.UI
             if (_isDestroyed)
             {
                 throw new InvalidOperationException($"'{popup.name}'을(를) 열 PopupStack이 없어지는 중입니다. 다른 스택에 여세요.");
+            }
+
+            // 켜진 적이 없는 오브젝트에는 OnDestroy가 오지 않습니다. 켜져 있으면 Awake가 곧 옵니다.
+            if (!_isAwake && !gameObject.activeInHierarchy)
+            {
+                throw new InvalidOperationException($"'{name}'의 PopupStack은 켜진 적이 없어 없어질 때 팝업을 정리할 수 없습니다. 스택 오브젝트를 먼저 켜세요.");
             }
 
             LateUpdate();
@@ -186,6 +198,7 @@ namespace UniCore.UI
             }
             else
             {
+                popup.LockInput();
                 _ = FinishAfterAsync(animation, popup, closing);
             }
 
@@ -197,7 +210,6 @@ namespace UniCore.UI
             try
             {
                 await animation;
-                await Awaitable.MainThreadAsync();
             }
             catch (OperationCanceledException)
             {
@@ -207,6 +219,9 @@ namespace UniCore.UI
             {
                 Debug.LogException(exception, popup);
             }
+
+            // 애니메이션이 다른 스레드에서 끝났거나 실패했을 수 있습니다.
+            await Awaitable.MainThreadAsync();
 
             // 그사이 밖에서 빠졌거나 다시 열렸으면 지난 닫기입니다.
             if (popup.Closing == closing)
@@ -238,10 +253,23 @@ namespace UniCore.UI
             return Close(Top);
         }
 
-        /// <summary>부를 때 열려 있던 팝업을 위에서부터 한 번씩 닫습니다. 닫는 중에 새로 열거나 다시 연 팝업은 남습니다.</summary>
+        /// <summary>
+        /// 부를 때 열려 있던 팝업을 위에서부터 한 번씩 닫습니다. 닫기 애니메이션 중인 팝업은 기다리지 않고 마저 닫습니다.
+        /// 닫는 중에 새로 열거나 다시 연 팝업은 남습니다.
+        /// </summary>
         public void CloseAll()
         {
-            ForEachOpen(popup => Close(popup));
+            ForEachOpen(popup =>
+            {
+                if (popup.IsClosing)
+                {
+                    FinishClose(popup);
+                }
+                else
+                {
+                    Close(popup);
+                }
+            });
         }
 
         // 부를 때 열려 있던 것만 위에서부터 한 번씩 다룹니다.
