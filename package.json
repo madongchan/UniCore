@@ -4,9 +4,19 @@
   "displayName": "UniCore",
   "description": "저장, 보상형 광고, 시간, 화면 맞춤, 동작 재생, 오브젝트 풀, 팝업, 소리를 담은 Unity 게임용 패키지",
   "unity": "6000.3",
+  "documentationUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/README.md",
+  "changelogUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/CHANGELOG.md",
+  "licensesUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/LICENSE.md",
   "dependencies": {
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",
     "com.unity.ugui": "2.0.0"
-  }
+  },
+  "samples": [
+    {
+      "displayName": "메인 화면",
+      "description": "저장, 시간이 지나면 차는 하트, 선물과 알림 점, 상점과 확인 팝업, 큰 수 글자, 화면 덮기를 한 화면에서 씁니다. MainScreen 씬을 열고 Play를 누릅니다.",
+      "path": "Samples~/MainScreen"
+    }
+  ]
 }

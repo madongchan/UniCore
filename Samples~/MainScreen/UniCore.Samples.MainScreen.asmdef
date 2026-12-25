@@ -1,0 +1,6 @@
+{
+  "name": "UniCore.Samples.MainScreen",
+  "rootNamespace": "UniCore.Samples",
+  "references": ["UniCore", "UniCore.Unity", "UnityEngine.UI", "Unity.InputSystem"],
+  "autoReferenced": true
+}
