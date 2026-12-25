@@ -62,7 +62,7 @@ private IEnumerator Start()
 }
 ```
 
-`Prewarm(n)`은 n개를 더 만들고, 쉬는 수가 `maxInactiveCount`에 차면 멈춥니다. 반복 조건의 목표는 `maxInactiveCount` 이하로 둡니다. 더 크면 끝나지 않습니다. 만드는 오브젝트는 잠깐 켜졌다 꺼지므로 `Awake`, `OnEnable`이 한 번 불립니다. `OnTaken`, `OnReturned`는 불리지 않습니다.
+`Prewarm(n)`은 n개를 더 만들고, 쉬는 수가 `maxInactiveCount`에 차면 멈춥니다. 반복 조건의 목표는 `maxInactiveCount` 이하로 둡니다. 더 크면 끝나지 않습니다. 프리팹이 켜져 있으면 만드는 오브젝트가 잠깐 켜졌다 꺼지므로 `Awake`, `OnEnable`이 한 번 불립니다. 꺼 둔 프리팹은 불리지 않습니다. `OnTaken`, `OnReturned`는 불리지 않습니다.
 
 ## 주의
 
