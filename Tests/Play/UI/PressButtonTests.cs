@@ -203,5 +203,30 @@ namespace UniCore.UI
             Assert.AreEqual(1, _clicks);
             Assert.AreEqual(2f, Scale, 0.001f);
         }
+
+        [UnityTest]
+        public IEnumerator Submit_WhilePointerHeld_StaysPressed()
+        {
+            _button.ScaleSeconds = 0f;
+            _button.OnPointerDown(Pointer());
+
+            _button.OnSubmit(new BaseEventData(null));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual(1.88f, Scale, 0.001f);
+
+            _button.OnPointerUp(Pointer());
+            Assert.AreEqual(2f, Scale, 0.001f);
+        }
+
+        [Test]
+        public void Submit_PointerExit_DoesNotCutPulse()
+        {
+            _button.ScaleSeconds = 0f;
+            _button.OnSubmit(new BaseEventData(null));
+
+            _button.OnPointerExit(Pointer());
+
+            Assert.AreEqual(1.88f, Scale, 0.001f);
+        }
     }
 }

@@ -23,6 +23,7 @@ namespace UniCore.UI
         private double _acceptedTime = double.NegativeInfinity;
         private Vector3 _originalScale;
         private bool _isScaled;
+        private bool _isPointerHeld;
         private Coroutine _scaling;
 
         /// <summary>누른 동안의 크기 배율.</summary>
@@ -65,7 +66,8 @@ namespace UniCore.UI
 
             base.OnSubmit(eventData);
             // onClick에서 버튼을 끄거나 막았으면 보여 주지 않습니다.
-            if (IsActive() && IsInteractable())
+            // 포인터로 누르고 있으면 이미 눌린 모습이라 그대로 둡니다.
+            if (!_isPointerHeld && IsActive() && IsInteractable())
             {
                 // Submit에는 누르고 떼는 알림이 없어 여기서 한 번 보여 줍니다.
                 RememberScale();
@@ -83,6 +85,7 @@ namespace UniCore.UI
                 return;
             }
 
+            _isPointerHeld = true;
             RememberScale();
             ScaleTo(_originalScale * _pressedScale, false);
         }
@@ -173,8 +176,15 @@ namespace UniCore.UI
             _isScaled = false;
         }
 
+        // 포인터로 누른 것만 풉니다. Submit의 눌림은 스스로 돌아옵니다.
         private void Release()
         {
+            if (!_isPointerHeld)
+            {
+                return;
+            }
+
+            _isPointerHeld = false;
             if (_isScaled)
             {
                 ScaleTo(_originalScale, true);
@@ -183,6 +193,7 @@ namespace UniCore.UI
 
         private void Restore()
         {
+            _isPointerHeld = false;
             if (!_isScaled)
             {
                 return;
