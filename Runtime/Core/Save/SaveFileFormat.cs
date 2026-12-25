@@ -10,19 +10,21 @@ namespace UniCore.Save
     {
         private const string Magic = "UNICORE";
         private const int FormatNumber = 1;
+        private const int HashLength = 64;
 
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
 
         public static byte[] Encode(int version, string payload)
         {
-            byte[] body = Utf8.GetBytes(payload);
-            string header = Magic + " " + FormatNumber.ToString(CultureInfo.InvariantCulture) + " " + version.ToString(CultureInfo.InvariantCulture)
-                + " " + Hash(body, 0) + "\n";
-            byte[] head = Utf8.GetBytes(header);
+            string prefix = Magic + " " + FormatNumber.ToString(CultureInfo.InvariantCulture) + " " + version.ToString(CultureInfo.InvariantCulture) + " ";
 
-            var file = new byte[head.Length + body.Length];
-            Buffer.BlockCopy(head, 0, file, 0, head.Length);
-            Buffer.BlockCopy(body, 0, file, head.Length, body.Length);
+            // 머리글 길이를 미리 알 수 있어, 본문을 따로 만들어 복사하지 않고 파일 배열에 바로 씁니다.
+            int bodyStart = prefix.Length + HashLength + 1;
+            var file = new byte[bodyStart + Utf8.GetByteCount(payload)];
+            Utf8.GetBytes(payload, 0, payload.Length, file, bodyStart);
+
+            string header = prefix + Hash(file, bodyStart) + "\n";
+            Utf8.GetBytes(header, 0, header.Length, file, 0);
             return file;
         }
 
