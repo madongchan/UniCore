@@ -326,5 +326,35 @@ namespace UniCore.Unity.Tests.Sprites
 
             Assert.AreSame(_frames[0], _renderer.sprite);
         }
+
+        [Test]
+        public void OnValidate_BlankClip_GetsDefaultFps_OthersKept()
+        {
+            SpriteClipSet set = ScriptableObject.CreateInstance<SpriteClipSet>();
+            var serialized = new SerializedObject(set);
+            SerializedProperty clips = serialized.FindProperty("_clips");
+            clips.arraySize = 2;
+            clips.GetArrayElementAtIndex(1).FindPropertyRelative("_name").stringValue = "still";
+            clips.GetArrayElementAtIndex(1).FindPropertyRelative("_framesPerSecond").floatValue = 0f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            set.OnValidate();
+            serialized.Update();
+
+            Assert.AreEqual(12f, clips.GetArrayElementAtIndex(0).FindPropertyRelative("_framesPerSecond").floatValue);
+            Assert.AreEqual(0f, clips.GetArrayElementAtIndex(1).FindPropertyRelative("_framesPerSecond").floatValue);
+            UnityEngine.Object.DestroyImmediate(set);
+        }
+
+        [Test]
+        public void ExceptionMessages_AreKorean()
+        {
+            Assert.That(() => _set.Find("jump"), Throws.TypeOf<KeyNotFoundException>().With.Message.Contains("동작이 없습니다"));
+            Assert.That(() => _player.Play("empty"), Throws.InvalidOperationException.With.Message.Contains("프레임이 없습니다"));
+            Assert.That(() => _player.Play("still"), Throws.InvalidOperationException.With.Message.Contains("초당 프레임 수"));
+            Assert.That(() => _player.Tick(-1f), Throws.TypeOf<ArgumentOutOfRangeException>().With.Message.Contains("0 이상"));
+            Assert.That(() => SpriteClipSet.Create(new SpriteClip[] { null }), Throws.ArgumentException.With.Message.Contains("이름이 없습니다"));
+            Assert.That(() => new SpriteClip("", _frames, 1f, true), Throws.ArgumentException.With.Message.Contains("비어 있습니다"));
+        }
     }
 }

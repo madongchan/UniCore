@@ -62,14 +62,14 @@ namespace UniCore.Sprites
 
             if (_clipSet == null)
             {
-                throw new InvalidOperationException($"SpriteClipPlayer '{name}' has no SpriteClipSet.");
+                throw new InvalidOperationException($"'{name}'의 SpriteClipPlayer에 SpriteClipSet이 없습니다.");
             }
 
             SpriteClip clip = _clipSet.Find(clipName);
             string problem = FindProblem(clip);
             if (problem != null)
             {
-                throw new InvalidOperationException($"Clip '{clipName}' in '{_clipSet.name}' {problem}.");
+                throw new InvalidOperationException($"'{_clipSet.name}'의 '{clipName}' 동작{problem}.");
             }
 
             _clip = clip;
@@ -95,7 +95,7 @@ namespace UniCore.Sprites
         {
             if (!(deltaTime >= 0) || float.IsPositiveInfinity(deltaTime))
             {
-                throw new ArgumentOutOfRangeException(nameof(deltaTime), "Delta time must be a finite number, 0 or more.");
+                throw new ArgumentOutOfRangeException(nameof(deltaTime), "deltaTime은 0 이상의 유한한 수여야 합니다.");
             }
 
             if (!_isPlaying)
@@ -107,7 +107,7 @@ namespace UniCore.Sprites
             if (problem != null)
             {
                 _isPlaying = false;
-                Debug.LogError($"SpriteClipPlayer '{name}' stopped: clip '{Current}' {problem}.", this);
+                Debug.LogError($"'{name}'의 SpriteClipPlayer를 멈췄습니다. '{Current}' 동작{problem}.", this);
                 return;
             }
 
@@ -158,12 +158,12 @@ namespace UniCore.Sprites
         {
             if (clip.Frames == null || clip.Frames.Length == 0)
             {
-                return "has no frames";
+                return "에 프레임이 없습니다";
             }
 
             if (!(clip.FramesPerSecond > 0) || float.IsPositiveInfinity(clip.FramesPerSecond))
             {
-                return "needs FramesPerSecond above 0";
+                return "의 초당 프레임 수는 0보다 커야 합니다";
             }
 
             return null;

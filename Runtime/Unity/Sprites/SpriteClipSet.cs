@@ -13,6 +13,15 @@ namespace UniCore.Sprites
         [Tooltip("동작 목록. 이름이 같으면 앞의 것을 씁니다.")]
         [SerializeField] private SpriteClip[] _clips = new SpriteClip[0];
 
+        // 빈 목록에 처음 추가한 동작은 초당 프레임 수가 0이라 재생되지 않습니다.
+        internal void OnValidate()
+        {
+            foreach (SpriteClip clip in _clips)
+            {
+                clip?.FillBlank();
+            }
+        }
+
         /// <summary>코드에서 묶음을 만듭니다. 목록은 복사합니다. 다 쓴 묶음은 만든 쪽에서 Destroy하세요.</summary>
         public static SpriteClipSet Create(IReadOnlyList<SpriteClip> clips)
         {
@@ -28,12 +37,12 @@ namespace UniCore.Sprites
                 SpriteClip clip = clips[i];
                 if (clip == null || string.IsNullOrEmpty(clip.Name))
                 {
-                    throw new ArgumentException($"Clip {i} is null or has no name.", nameof(clips));
+                    throw new ArgumentException($"{i}번 동작이 null이거나 이름이 없습니다.", nameof(clips));
                 }
 
                 if (!names.Add(clip.Name))
                 {
-                    throw new ArgumentException($"Clip name '{clip.Name}' is used twice.", nameof(clips));
+                    throw new ArgumentException($"동작 이름 '{clip.Name}'이(가) 두 번 쓰였습니다.", nameof(clips));
                 }
 
                 copy[i] = clip;
@@ -61,7 +70,7 @@ namespace UniCore.Sprites
             }
 
             string names = string.Join(", ", Array.ConvertAll(_clips, clip => clip?.Name));
-            throw new KeyNotFoundException($"No clip '{name}' in SpriteClipSet '{this.name}'. Clips: {names}");
+            throw new KeyNotFoundException($"SpriteClipSet '{this.name}'에 '{name}' 동작이 없습니다. 있는 이름: {names}");
         }
 
     }

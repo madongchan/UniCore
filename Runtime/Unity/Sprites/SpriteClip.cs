@@ -23,13 +23,21 @@ namespace UniCore.Sprites
         {
             if (string.IsNullOrEmpty(name))
             {
-                throw new ArgumentException("Clip name is empty.", nameof(name));
+                throw new ArgumentException("동작 이름이 비어 있습니다.", nameof(name));
             }
 
             _name = name;
             _frames = frames ?? throw new ArgumentNullException(nameof(frames));
             _framesPerSecond = framesPerSecond;
             _isLooping = isLooping;
+        }
+
+        internal void FillBlank()
+        {
+            if (string.IsNullOrEmpty(_name) && (_frames == null || _frames.Length == 0) && _framesPerSecond == 0f)
+            {
+                _framesPerSecond = 12f;
+            }
         }
 
         /// <summary>묶음에서 찾는 이름입니다.</summary>

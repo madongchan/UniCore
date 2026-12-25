@@ -14,9 +14,9 @@ namespace UniCore.Layout
         [SerializeField] private bool _isLeftApplied = true;
         [Tooltip("오른쪽을 안전 영역에 맞춥니다. 끄면 부모의 오른쪽 끝까지 씁니다.")]
         [SerializeField] private bool _isRightApplied = true;
-        [Tooltip("아래을 안전 영역에 맞춥니다. 끄면 부모의 아래 끝까지 씁니다.")]
+        [Tooltip("아래를 안전 영역에 맞춥니다. 끄면 부모의 아래 끝까지 씁니다.")]
         [SerializeField] private bool _isBottomApplied = true;
-        [Tooltip("위을 안전 영역에 맞춥니다. 끄면 부모의 위 끝까지 씁니다.")]
+        [Tooltip("위를 안전 영역에 맞춥니다. 끄면 부모의 위 끝까지 씁니다.")]
         [SerializeField] private bool _isTopApplied = true;
 
         private bool _isApplied;

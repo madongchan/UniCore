@@ -149,5 +149,16 @@ namespace UniCore.Unity.Tests.Layout
             Assert.AreEqual(Vector2.zero, _rect.offsetMin);
             Assert.AreEqual(Vector2.zero, _rect.offsetMax);
         }
+
+        [TestCase("_isBottomApplied", "아래를")]
+        [TestCase("_isTopApplied", "위를")]
+        public void Tooltip_UsesRightParticle(string name, string expected)
+        {
+            var field = typeof(SafeArea).GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+            var tooltip = (TooltipAttribute)Attribute.GetCustomAttribute(field, typeof(TooltipAttribute));
+
+            StringAssert.StartsWith(expected, tooltip.tooltip);
+        }
     }
 }
