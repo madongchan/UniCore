@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 
 namespace UniCore.Badges
 {
@@ -260,10 +261,17 @@ namespace UniCore.Badges
             List<Exception> errors = _errors;
             _errors = null;
             _runaway = null;
-            if (errors != null)
+            if (errors == null)
             {
-                throw new AggregateException("알림 점 Watch 함수에서 예외가 났습니다. 개수는 모두 반영됐습니다.", errors);
+                return;
             }
+
+            if (errors.Count == 1)
+            {
+                ExceptionDispatchInfo.Capture(errors[0]).Throw();
+            }
+
+            throw new AggregateException("알림 점 Watch 함수에서 예외가 났습니다. 개수는 모두 반영됐습니다.", errors);
         }
 
         private sealed class Node

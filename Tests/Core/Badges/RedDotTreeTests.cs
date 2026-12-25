@@ -141,10 +141,8 @@ namespace UniCore.Tests.Badges
                 }
             });
 
-            var error = Assert.Throws<AggregateException>(() => tree.Set("mail", 1));
+            var error = Assert.Throws<InvalidOperationException>(() => tree.Set("mail", 1));
 
-            Assert.That(error.InnerExceptions, Has.Count.EqualTo(1));
-            Assert.That(error.InnerException, Is.TypeOf<InvalidOperationException>());
             Assert.That(error.ToString().Length, Is.LessThan(4000));
         }
 
@@ -168,11 +166,24 @@ namespace UniCore.Tests.Badges
             });
             List<int> seen = Record(tree, "mail");
 
-            var error = Assert.Throws<AggregateException>(() => tree.Set("mail", 1));
+            Assert.Throws<InvalidOperationException>(() => tree.Set("mail", 1));
 
-            Assert.That(error.InnerExceptions, Has.Count.EqualTo(1));
             Assert.That(seen[seen.Count - 1], Is.EqualTo(tree.GetCount("mail")));
             Assert.That(() => tree.Set("shop/food", 1), Throws.Nothing);
+        }
+
+        [Test]
+        public void TwoThrowingListeners_ReportedTogether()
+        {
+            RedDotTree tree = Create();
+            var first = new InvalidOperationException("first");
+            var second = new InvalidOperationException("second");
+            tree.Watch("shop/food", count => { if (count > 0) throw first; });
+            tree.Watch("shop", count => { if (count > 0) throw second; });
+
+            var error = Assert.Throws<AggregateException>(() => tree.Set("shop/food", 1));
+
+            Assert.That(error.InnerExceptions, Is.EqualTo(new[] { first, second }));
         }
 
         [Test]
@@ -190,9 +201,9 @@ namespace UniCore.Tests.Badges
             List<int> food = Record(tree, "shop/food");
             List<int> shop = Record(tree, "shop");
 
-            var error = Assert.Throws<AggregateException>(() => tree.Set("shop/food", 1));
+            var error = Assert.Throws<InvalidOperationException>(() => tree.Set("shop/food", 1));
 
-            Assert.That(error.InnerExceptions, Is.EqualTo(new[] { failure }));
+            Assert.That(error, Is.SameAs(failure));
             Assert.That(food, Is.EqualTo(new[] { 0, 1 }));
             Assert.That(shop, Is.EqualTo(new[] { 0, 1 }));
             Assert.That(tree.GetCount("shop"), Is.EqualTo(1));
