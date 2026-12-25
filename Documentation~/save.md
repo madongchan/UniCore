@@ -88,7 +88,7 @@ runner.BeforeFlush += () =>
 };
 ```
 
-- 저장 칸을 바꿀 때는 `runner.Remove(save)`를 부릅니다. 남은 변경을 쓴 뒤 더는 돌보지 않습니다.
+- 저장 칸을 바꿀 때는 `runner.Remove(save)`를 부릅니다. 남은 변경을 쓴 뒤 더는 돌보지 않습니다. `Saved` 안에서 `MarkDirty()`한 뒤 바로 `Remove`하면 그 변경은 쓰이지 않습니다. 알림이 끝난 다음에 부릅니다.
 
 ## 불러오기 결과
 
@@ -109,7 +109,7 @@ runner.BeforeFlush += () =>
 
 ## 새로 하기와 데이터 바꾸기
 
-- `Delete()`는 본 파일, 백업, 임시 파일, 깨진 파일을 모두 지우고 `Data`를 기본값으로 바꿉니다. 옛 백업이 되살아나지 않습니다. 지우지 못하면 `false`입니다.
+- `TryDelete()`는 본 파일, 백업, 임시 파일, 깨진 파일을 모두 지우고 `Data`를 기본값으로 바꿉니다. 옛 백업이 되살아나지 않습니다. 지우지 못하면 `false`입니다.
 - `TooNew`, `Unreadable`에서도 지울 수 있고, 지우면 다시 저장됩니다. 되돌릴 수 없으므로 플레이어가 확인한 뒤에만 부릅니다. 자동으로 부르지 않습니다.
 - 백업은 남기고 `Data`만 새 객체로 바꾸려면 `Replace(new GameData())`를 씁니다.
 
@@ -134,9 +134,10 @@ if (!save.TryImport(downloaded, out SaveImportResult result))
 
 - `TryImport`는 검사값, 버전, `Migrations`, `IsValid`를 모두 통과해야 바꿉니다. 실패하면 파일과 `Data`는 그대로입니다. 직전 저장은 백업으로 남습니다.
 - 성공하면 `Data`가 새 객체입니다. 예전 참조를 잡아 둔 화면은 다시 읽습니다.
-- `result`: `Imported`, `Damaged`, `TooNew`(앱 업데이트 안내), `Unreadable`(`LoadError` 확인), `ReadOnly`(지금 저장이 `TooNew`/`Unreadable`), `WriteFailed`.
+- `result`: `Imported`, `Damaged`, `TooNew`(앱 업데이트 안내), `Unreadable`(`ImportError` 확인), `ReadOnly`(지금 저장이 `TooNew`/`Unreadable`), `WriteFailed`.
 - `TooNew`, `Unreadable`일 때 `Export()`는 예외입니다. 기본값을 올려 클라우드의 진행을 덮지 않게 하기 위해서입니다.
 - 검사값은 손상만 알아냅니다. 사용자가 일부러 고친 것은 막지 못합니다.
+- 검사값은 본문만 덮습니다. 머리글의 버전 숫자가 손상되어 커지면 깨진 파일이 아니라 `TooNew`로 보입니다.
 
 ## 주의
 
@@ -163,11 +164,11 @@ if (!save.TryImport(downloaded, out SaveImportResult result))
 
 ## 파일과 복구 순서
 
-저장할 때는 먼저 `game.sav.tmp`에 다 씁니다. 그다음 본 파일이 있으면 이전 백업을 지우고 본 파일을 `game.sav.bak`으로 옮깁니다. 마지막으로 `.tmp`를 본 파일 이름으로 바꿉니다(파일 이름은 위 예제 기준입니다). 이름을 바꾸는 사이에 앱이 죽어 본 파일이 없고 `.tmp`의 검사값이 맞으면, `Load()`가 이름 바꾸기를 마저 합니다. 파일 내용은 디스크까지 내려보내지만, 폴더의 이름 변경까지 보장하는 방법은 C#에 없습니다.
+저장할 때는 먼저 `game.sav.tmp`에 다 씁니다. 그다음 본 파일이 있으면 이전 백업을 지우고 본 파일을 `game.sav.bak`으로 옮깁니다. 마지막으로 `.tmp`를 본 파일 이름으로 바꿉니다(파일 이름은 위 예제 기준입니다). 옛 백업은 `game.sav.old`에 잠시 두었다가 마지막 단계까지 성공하면 지웁니다. 중간에 실패하면 본 파일과 백업을 되돌리고 `.tmp`를 지웁니다. 이름을 바꾸는 사이에 앱이 죽어 본 파일이 없거나 깨졌는데 `.tmp`의 검사값이 맞으면, `Load()`가 `.tmp`를 본 파일로 씁니다. `.tmp`는 백업보다 새 저장이기 때문입니다. 파일 내용은 디스크까지 내려보내지만, 폴더의 이름 변경까지 보장하는 방법은 C#에 없습니다.
 
 ```mermaid
 flowchart TD
-    A["Load()"] --> P{"본 파일 없고<br/>.tmp 검사값 맞음"}
+    A["Load()"] --> P{"본 파일 없거나 깨짐,<br/>.tmp 검사값 맞음"}
     P -->|예| Q[".tmp를 본 파일로"]
     P -->|아니오| M
     Q --> M{"본 파일"}
