@@ -70,6 +70,25 @@ namespace UniCore.Tests.Timing
             Assert.That(cooldown.TryUse(20), Is.False);
         }
 
+        [Test]
+        public void TimeMovedBackwards_WaitsOneDurationFromTheNewTime()
+        {
+            var cooldown = new Cooldown(10);
+            cooldown.TryUse(100000);
+            Assert.That(cooldown.GetRemainingSeconds(20), Is.EqualTo(10d));
+            Assert.That(cooldown.GetRemainingSeconds(24), Is.EqualTo(6d));
+            Assert.That(cooldown.TryUse(30), Is.True);
+        }
+
+        [Test]
+        public void LargeClockValue_StaysWithinDuration()
+        {
+            var cooldown = new Cooldown(0.1);
+            cooldown.TryUse(1e9);
+            Assert.That(cooldown.GetRemainingSeconds(1e9), Is.LessThanOrEqualTo(0.1));
+            Assert.That(cooldown.GetProgress(1e9), Is.GreaterThanOrEqualTo(0f));
+        }
+
         [TestCase(double.NaN)]
         [TestCase(double.PositiveInfinity)]
         [TestCase(double.NegativeInfinity)]

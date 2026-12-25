@@ -26,7 +26,7 @@ public class Attack : MonoBehaviour
 }
 ```
 
-`GetProgress`는 방금 썼으면 0, 쓸 수 있으면 1입니다. `Reset`은 바로 쓸 수 있게 되돌립니다. 시각이 뒤로 가도 남은 시간은 `DurationSeconds`를 넘지 않습니다. 다만 시각이 다시 따라올 때까지 그대로 기다리게 되므로, 뒤로 가지 않는 시계를 넣습니다. `Time.timeAsDouble`은 `timeScale`이 0이면 멈추고, `DateTime`처럼 기기 시계에서 온 값은 사용자가 바꿀 수 있습니다.
+`GetProgress`는 방금 썼으면 0, 쓸 수 있으면 1입니다. `Reset`은 바로 쓸 수 있게 되돌립니다. 시각이 뒤로 간 것을 알게 되면(남은 시간이나 사용 가능 여부를 물을 때) 그 시각부터 `DurationSeconds`를 한 번 더 기다립니다. 바로 쓸 수 있게 되지도, 옛 시각이 다시 올 때까지 막히지도 않습니다. 그 뒤에 시계를 원래대로 되돌리면 시간이 훌쩍 지난 것이 되어 기다림이 바로 끝날 수 있습니다. 막아야 하면 기기 시계를 쓰지 않습니다. `Time.timeAsDouble`은 `timeScale`이 0이면 멈추고, `DateTime`처럼 기기 시계에서 온 값은 사용자가 바꿀 수 있습니다.
 
 ## 함께 보기
 

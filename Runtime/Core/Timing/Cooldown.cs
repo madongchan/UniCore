@@ -38,7 +38,15 @@ namespace UniCore.Timing
                 throw new ArgumentOutOfRangeException(nameof(now), "Time must be a finite number.");
             }
 
-            return _isUsed ? Math.Max(0, Math.Min(DurationSeconds, _readyAtSeconds - now)) : 0;
+            if (!_isUsed)
+            {
+                return 0;
+            }
+
+            // 시계가 뒤로 갔을 때 옛 시각까지 기다리게 하지 않고, 지금부터 한 번만 다시 기다리게 한다.
+            _readyAtSeconds = Math.Min(_readyAtSeconds, now + DurationSeconds);
+            // now가 크면 더하고 빼는 오차로 차이가 DurationSeconds를 살짝 넘을 수 있다.
+            return Math.Max(0, Math.Min(DurationSeconds, _readyAtSeconds - now));
         }
 
         /// <summary>진행 정도입니다. 방금 썼으면 0, 쓸 수 있으면 1입니다.</summary>
