@@ -15,6 +15,7 @@ namespace UniCore.Ads
         private bool _closed;
         private double _closeDeadline;
 
+        /// <summary>정해진 결과. 정해지기 전에는 Pending입니다.</summary>
         public AdOutcome Outcome { get; private set; }
 
         /// <summary>
