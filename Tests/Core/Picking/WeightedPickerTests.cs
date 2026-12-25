@@ -43,6 +43,7 @@ namespace UniCore.Tests.Picking
         public void Chance_IsWeightOverTotal()
         {
             WeightedPicker<string> picker = Create(("a", 1), ("zero", 0), ("b", 3));
+            Assert.That(picker.Count, Is.EqualTo(3));
             Assert.That(picker.GetChance(0), Is.EqualTo(0.25));
             Assert.That(picker.GetChance(1), Is.EqualTo(0d));
             Assert.That(picker.GetChance(2), Is.EqualTo(0.75));

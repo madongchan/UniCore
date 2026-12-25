@@ -30,12 +30,13 @@ public class EnergySystem
 }
 ```
 
-`RefillState`는 `int`와 `long` 두 값이라 `JsonUtility`로 그대로 저장됩니다. 값이 바뀌면 저장을 요청합니다. 타이머는 저장하지 않습니다.
+`RefillState`는 `int`와 `long` 두 값이라 `JsonUtility`로 그대로 저장됩니다. 타이머는 저장하지 않습니다. 쓰거나 보상을 더한 뒤에 저장을 요청합니다. `state`가 바뀔 때마다 저장하지는 않습니다. 가득 찬 동안에는 물어볼 때마다 `SinceUtcTicks`가 움직입니다.
 
 ## 자주 하는 실수
 
 - `DateTime.Now`를 넣으면 예외가 납니다. `DateTime.UtcNow`를 씁니다.
 - 보상을 더할 때는 `Refill`을 먼저 부르고 `Count`에 더합니다. 순서가 바뀌면 그동안 찼어야 할 몫이 최대에 걸려 사라질 수 있습니다.
+- 최대 개수를 늘릴 때는 먼저 옛 최대의 타이머로 `Refill`을 부르고 새 타이머를 씁니다. 그냥 바꾸면 가득 차 있던 동안의 시간까지 채워질 수 있습니다.
 - 처음 값(`default`)은 가득 찬 상태가 됩니다. 비운 채 시작하려면 `SinceUtcTicks`를 `DateTime.UtcNow.Ticks`로 넣습니다.
 
 ## 동작과 한계

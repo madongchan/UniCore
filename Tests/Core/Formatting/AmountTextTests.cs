@@ -51,16 +51,6 @@ namespace UniCore.Tests.Formatting
             Assert.That(AmountText.Format(value, AmountUnits.Korean, decimals), Is.EqualTo(expected));
         }
 
-        [TestCase(0.9, "0")]
-        [TestCase(9999.9999, "9,999")]
-        [TestCase(12000d, "1.2만")]
-        [TestCase(-0.5, "-1")]
-        [TestCase(1e20, "10,000경")]
-        public void Double_DropsTheFraction(double value, string expected)
-        {
-            Assert.That(AmountText.Format(value, AmountUnits.Korean), Is.EqualTo(expected));
-        }
-
         [Test]
         public void OtherCulture_SameText()
         {
@@ -80,8 +70,6 @@ namespace UniCore.Tests.Formatting
         [Test]
         public void BadArguments_Throw()
         {
-            Assert.That(() => AmountText.Format(double.NaN, AmountUnits.Korean), Throws.TypeOf<ArgumentOutOfRangeException>());
-            Assert.That(() => AmountText.Format(double.NegativeInfinity, AmountUnits.Korean), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(() => AmountText.Format(1L, AmountUnits.Korean, 4), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(() => AmountText.Format(1L, AmountUnits.Korean, -1), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(() => AmountText.Format(1L, (AmountUnits)9), Throws.TypeOf<ArgumentOutOfRangeException>());

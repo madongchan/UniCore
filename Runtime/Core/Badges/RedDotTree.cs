@@ -13,6 +13,8 @@ namespace UniCore.Badges
 
         private readonly Dictionary<string, Node> _nodes = new Dictionary<string, Node>(StringComparer.Ordinal);
         private int _notificationDepth;
+        private List<Exception> _errors;
+        private InvalidOperationException _runaway;
 
         /// <summary>쓸 끝 경로를 모두 넣습니다. 부모 경로는 저절로 생깁니다. 여기 없는 경로를 쓰면 예외가 납니다.</summary>
         public RedDotTree(params string[] leafPaths)
@@ -26,11 +28,22 @@ namespace UniCore.Badges
             {
                 Declare(path);
             }
+
+            foreach (string path in leafPaths)
+            {
+                if (_nodes[path].Children.Count > 0)
+                {
+                    throw new ArgumentException(
+                        $"'{path}'는 다른 경로의 부모라 개수를 직접 넣을 수 없습니다. 목록에서 빼거나 \"{path}/기타\" 같은 끝 경로를 만드세요.",
+                        nameof(leafPaths));
+                }
+            }
         }
 
         /// <summary>끝 경로의 개수를 정합니다. 0이면 점이 꺼집니다.</summary>
         public void Set(string path, int count)
         {
+            StopRunaway();
             Node node = Find(path);
             if (node.Children.Count > 0)
             {
@@ -43,9 +56,8 @@ namespace UniCore.Badges
             }
 
             Apply(node, count);
-            List<Exception> errors = null;
-            NotifyUpward(node, ref errors);
-            Report(errors);
+            NotifyUpward(node);
+            Report();
         }
 
         /// <summary>경로의 개수입니다. 부모 경로면 아래 전체의 합계입니다.</summary>
@@ -57,12 +69,12 @@ namespace UniCore.Badges
         /// <summary>경로와 그 아래의 개수를 모두 0으로 만듭니다.</summary>
         public void Clear(string path)
         {
+            StopRunaway();
             Node node = Find(path);
             ClearCounts(node);
-            List<Exception> errors = null;
-            NotifySubtree(node, ref errors);
-            NotifyUpward(node.Parent, ref errors);
-            Report(errors);
+            NotifySubtree(node);
+            NotifyUpward(node.Parent);
+            Report();
         }
 
         /// <summary>
@@ -168,25 +180,25 @@ namespace UniCore.Badges
             }
         }
 
-        private void NotifySubtree(Node node, ref List<Exception> errors)
+        private void NotifySubtree(Node node)
         {
             foreach (Node child in node.Children)
             {
-                NotifySubtree(child, ref errors);
+                NotifySubtree(child);
             }
 
-            Notify(node, ref errors);
+            Notify(node);
         }
 
-        private void NotifyUpward(Node node, ref List<Exception> errors)
+        private void NotifyUpward(Node node)
         {
             for (; node != null; node = node.Parent)
             {
-                Notify(node, ref errors);
+                Notify(node);
             }
         }
 
-        private void Notify(Node node, ref List<Exception> errors)
+        private void Notify(Node node)
         {
             // 배열은 바꿀 때마다 새로 만들기 때문에, 알림 도중에 더하거나 빼도 이 반복은 안전하다.
             foreach (Watcher watcher in node.Watchers)
@@ -198,25 +210,24 @@ namespace UniCore.Badges
                 }
 
                 watcher.LastCount = node.Count;
-                Call(watcher, node.Count, ref errors);
+                Call(watcher, node.Count);
             }
         }
 
-        private void Call(Watcher watcher, int count, ref List<Exception> errors)
+        private void Call(Watcher watcher, int count)
         {
             _notificationDepth++;
             try
             {
-                if (_notificationDepth > MaxNestedNotifications)
-                {
-                    throw new InvalidOperationException("알림 안에서 값을 끝없이 바꾸고 있습니다. Watch 함수의 Set 호출을 확인하세요.");
-                }
-
                 watcher.Changed(count);
             }
             catch (Exception exception)
             {
-                (errors ??= new List<Exception>()).Add(exception);
+                _errors ??= new List<Exception>();
+                if (!_errors.Contains(exception))
+                {
+                    _errors.Add(exception);
+                }
             }
             finally
             {
@@ -224,8 +235,31 @@ namespace UniCore.Badges
             }
         }
 
-        private static void Report(List<Exception> errors)
+        /// <summary>
+        /// 알림이 끝없이 겹치면, 가장 바깥 호출이 끝날 때까지 알림 안의 변경을 모두 거절한다. 남은 곳은 마지막 값을 한 번씩 받는다.
+        /// </summary>
+        private void StopRunaway()
         {
+            if (_notificationDepth == 0 || (_runaway == null && _notificationDepth < MaxNestedNotifications))
+            {
+                return;
+            }
+
+            _runaway ??= new InvalidOperationException("알림 안에서 값을 끝없이 바꾸고 있습니다. Watch 함수의 Set 호출을 확인하세요.");
+            throw _runaway;
+        }
+
+        /// <summary>알림 안에서 부른 호출은 던지지 않고, 가장 바깥 호출이 한꺼번에 알려 예외가 겹겹이 싸이지 않게 한다.</summary>
+        private void Report()
+        {
+            if (_notificationDepth > 0)
+            {
+                return;
+            }
+
+            List<Exception> errors = _errors;
+            _errors = null;
+            _runaway = null;
             if (errors != null)
             {
                 throw new AggregateException("레드닷 알림 함수에서 예외가 났습니다. 개수는 모두 반영됐습니다.", errors);

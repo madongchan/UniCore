@@ -141,7 +141,38 @@ namespace UniCore.Tests.Badges
                 }
             });
 
-            Assert.That(() => tree.Set("mail", 1), Throws.TypeOf<AggregateException>());
+            var error = Assert.Throws<AggregateException>(() => tree.Set("mail", 1));
+
+            Assert.That(error.InnerExceptions, Has.Count.EqualTo(1));
+            Assert.That(error.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(error.ToString().Length, Is.LessThan(4000));
+        }
+
+        [Test]
+        public void EndlessFlip_StopsFlatAndOthersGetTheLastValue()
+        {
+            RedDotTree tree = Create();
+            tree.Watch("mail", count =>
+            {
+                if (count > 0)
+                {
+                    tree.Set("mail", 3 - count);
+                }
+            });
+            tree.Watch("mail", count =>
+            {
+                if (count > 0)
+                {
+                    tree.Set("mail", 3 - count);
+                }
+            });
+            List<int> seen = Record(tree, "mail");
+
+            var error = Assert.Throws<AggregateException>(() => tree.Set("mail", 1));
+
+            Assert.That(error.InnerExceptions, Has.Count.EqualTo(1));
+            Assert.That(seen[seen.Count - 1], Is.EqualTo(tree.GetCount("mail")));
+            Assert.That(() => tree.Set("shop/food", 1), Throws.Nothing);
         }
 
         [Test]
@@ -215,6 +246,15 @@ namespace UniCore.Tests.Badges
             Assert.That(() => tree.Set("shop/furniture/bed", 1), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(tree.GetCount("shop/furniture"), Is.EqualTo(0));
             Assert.That(tree.GetCount("shop"), Is.EqualTo(int.MaxValue));
+        }
+
+        [TestCase("shop", "shop/bed")]
+        [TestCase("shop/bed", "shop")]
+        public void DeclaredPathThatIsAlsoAParent_Throws(string first, string second)
+        {
+            Assert.That(
+                () => new RedDotTree(first, second),
+                Throws.TypeOf<ArgumentException>().With.Message.Contains("shop"));
         }
 
         [TestCase("")]

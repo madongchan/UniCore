@@ -45,6 +45,9 @@ namespace UniCore.Picking
             }
         }
 
+        /// <summary>항목 수입니다. 가중치 0인 항목도 셉니다.</summary>
+        public int Count => _items.Length;
+
         /// <summary>하나를 뽑습니다. 돈이 걸린 뽑기는 서버에서 뽑으세요.</summary>
         public T Pick(Random random)
         {

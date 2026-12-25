@@ -45,6 +45,7 @@ namespace UniCore.Tests.Formatting
 
         [TestCase(double.NaN)]
         [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity)]
         [TestCase(1e300)]
         public void NotATime_Throws(double seconds)
         {

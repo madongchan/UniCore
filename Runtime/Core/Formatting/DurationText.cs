@@ -51,7 +51,7 @@ namespace UniCore.Formatting
 
         private static long RoundUp(double seconds)
         {
-            if (double.IsNaN(seconds) || !(seconds <= TimeSpan.MaxValue.TotalSeconds))
+            if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds > TimeSpan.MaxValue.TotalSeconds)
             {
                 throw new ArgumentOutOfRangeException(nameof(seconds), "시간은 유한한 초 값이어야 합니다.");
             }

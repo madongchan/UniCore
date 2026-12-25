@@ -80,6 +80,15 @@ namespace UniCore.Tests.Timing
             Assert.That(cooldown.TryUse(30), Is.True);
         }
 
+        [Test]
+        public void LargeClockValue_StaysWithinDuration()
+        {
+            var cooldown = new Cooldown(0.1);
+            cooldown.TryUse(1e9);
+            Assert.That(cooldown.GetRemainingSeconds(1e9), Is.LessThanOrEqualTo(0.1));
+            Assert.That(cooldown.GetProgress(1e9), Is.GreaterThanOrEqualTo(0f));
+        }
+
         [TestCase(double.NaN)]
         [TestCase(double.PositiveInfinity)]
         [TestCase(double.NegativeInfinity)]
