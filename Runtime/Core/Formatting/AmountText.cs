@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Numerics;
 
 namespace UniCore.Formatting
 {
@@ -10,6 +9,7 @@ namespace UniCore.Formatting
     public static class AmountText
     {
         private const int MaxDecimals = 3;
+        private const int MaxLength = 40;
 
         private static readonly Unit[] Korean =
         {
@@ -27,24 +27,8 @@ namespace UniCore.Formatting
             new Unit(1_000, "K"),
         };
 
-        /// <summary>정수를 줄여 씁니다. decimals는 소수 자리(0~3)이고 끝의 0은 뺍니다.</summary>
+        /// <summary>정수를 줄여 씁니다. decimals는 소수 자리(0~3)이고 끝의 0은 뺍니다. 부를 때 결과 문자열 하나만 할당합니다.</summary>
         public static string Format(long value, AmountUnits units, int decimals = 1)
-        {
-            return Write(value, units, decimals);
-        }
-
-        /// <summary>double로 된 큰 수를 줄여 씁니다. 1보다 작은 부분은 버립니다.</summary>
-        public static string Format(double value, AmountUnits units, int decimals = 1)
-        {
-            if (double.IsNaN(value) || double.IsInfinity(value))
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), "유한한 수를 넣으세요.");
-            }
-
-            return Write(new BigInteger(Math.Floor(value)), units, decimals);
-        }
-
-        private static string Write(BigInteger value, AmountUnits units, int decimals)
         {
             if (decimals < 0 || decimals > MaxDecimals)
             {
@@ -52,25 +36,24 @@ namespace UniCore.Formatting
             }
 
             Unit[] table = Table(units);
-            long scale = (long)Math.Pow(10, decimals);
-            bool isNegative = value.Sign < 0;
-            BigInteger size = Truncate(BigInteger.Abs(value), Find(table, BigInteger.Abs(value)).Size / scale, isNegative);
-
-            // 올린 음수는 다음 단위가 될 수 있으므로 단위를 다시 고른다("-1000K"가 아니라 "-1M").
-            Unit unit = Find(table, size);
-            BigInteger whole = BigInteger.DivRem(size, unit.Size, out BigInteger rest);
-            string text = whole.ToString("N0", CultureInfo.InvariantCulture);
-            long fraction = (long)(rest * scale / unit.Size);
-            if (fraction > 0)
+            ulong scale = 1;
+            for (int i = 0; i < decimals; i++)
             {
-                text += "." + fraction.ToString("D" + decimals, CultureInfo.InvariantCulture).TrimEnd('0');
+                scale *= 10;
             }
 
-            return (isNegative ? "-" : "") + text + unit.Name;
+            bool isNegative = value < 0;
+
+            // long.MinValue의 크기는 long에 담기지 않아 ulong으로 뒤집는다.
+            ulong magnitude = isNegative ? 0UL - (ulong)value : (ulong)value;
+            ulong size = Truncate(magnitude, Find(table, magnitude).Size / scale, isNegative);
+
+            // 올린 음수는 다음 단위가 될 수 있으므로 단위를 다시 고른다("-1000K"가 아니라 "-1M").
+            return Write(size, Find(table, size), scale, isNegative);
         }
 
         /// <summary>양수는 버리고, 음수의 크기는 올려서 실제 값보다 크게 보이지 않게 한다.</summary>
-        private static BigInteger Truncate(BigInteger size, long step, bool isNegative)
+        private static ulong Truncate(ulong size, ulong step, bool isNegative)
         {
             step = Math.Max(1, step);
             if (isNegative)
@@ -79,6 +62,34 @@ namespace UniCore.Formatting
             }
 
             return size - size % step;
+        }
+
+        private static string Write(ulong size, Unit unit, ulong scale, bool isNegative)
+        {
+            Span<char> text = stackalloc char[MaxLength];
+            int length = 0;
+            if (isNegative)
+            {
+                text[length++] = '-';
+            }
+
+            (size / unit.Size).TryFormat(text.Slice(length), out int written, "N0", CultureInfo.InvariantCulture);
+            length += written;
+
+            ulong fraction = size % unit.Size * scale / unit.Size;
+            if (fraction > 0)
+            {
+                text[length++] = '.';
+                for (ulong place = scale / 10; fraction > 0; place /= 10)
+                {
+                    text[length++] = (char)('0' + fraction / place);
+                    fraction %= place;
+                }
+            }
+
+            unit.Name.AsSpan().CopyTo(text.Slice(length));
+            length += unit.Name.Length;
+            return new string(text.Slice(0, length));
         }
 
         private static Unit[] Table(AmountUnits units)
@@ -94,7 +105,7 @@ namespace UniCore.Formatting
             }
         }
 
-        private static Unit Find(Unit[] table, BigInteger size)
+        private static Unit Find(Unit[] table, ulong size)
         {
             foreach (Unit unit in table)
             {
@@ -109,13 +120,13 @@ namespace UniCore.Formatting
 
         private readonly struct Unit
         {
-            public Unit(long size, string name)
+            public Unit(ulong size, string name)
             {
                 Size = size;
                 Name = name;
             }
 
-            public long Size { get; }
+            public ulong Size { get; }
 
             public string Name { get; }
         }
