@@ -2,9 +2,9 @@
 
 # 팝업 (PopupStack)
 
-`namespace UniCore.UI`. 순서대로 열고 뒤로 가기로 닫습니다.
+`namespace UniCore.UI`. 순서대로 열고 뒤로 가기로 닫습니다. 모든 플랫폼에서 씁니다.
 
-씬에 있는 팝업에 `Popup`을 붙이고 `PopupStack`으로 엽니다. 라이브러리는 입력을 읽지 않으므로 뒤로 가기는 게임에서 `HandleBack`을 부릅니다. 아래 예제는 Input System 패키지가 필요합니다.
+씬에 있는 팝업에 `Popup`을 붙이고 `PopupStack`으로 엽니다. 라이브러리는 입력을 읽지 않으므로 뒤로 가기는 게임에서 `HandleBack`을 부릅니다. 어떤 입력이 뒤로 가기인지는 게임이 정합니다. 보통 Android의 뒤로 버튼과 PC의 Esc(둘 다 `escapeKey`), 게임패드의 B(`buttonEast`)를 씁니다. 아래 예제는 Input System 패키지가 필요합니다.
 
 ```csharp
 using UniCore.UI;
@@ -23,8 +23,11 @@ public class Menu : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_stack.HandleBack())
+        bool isBack = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+        if (isBack && !_stack.HandleBack())
         {
+            // 닫을 팝업이 없을 때 할 일은 게임이 정합니다. 여기서는 종료합니다.
             Application.Quit();
         }
     }

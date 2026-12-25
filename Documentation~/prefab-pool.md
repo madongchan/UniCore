@@ -2,7 +2,7 @@
 
 # 오브젝트 풀 (PrefabPool)
 
-`namespace UniCore.Pooling`.
+`namespace UniCore.Pooling`. 모든 플랫폼에서 씁니다.
 
 프리팹을 만들어 두고 다시 씁니다.
 

@@ -2,7 +2,7 @@
 
 # 꺼 둔 시간 (OfflineTimer)
 
-`namespace UniCore.Timing`. 자리를 비운 시간을 계산하고, 기기 시간을 뒤로 돌린 경우를 알려 줍니다.
+`namespace UniCore.Timing`. 자리를 비운 시간을 계산하고, 기기 시간을 뒤로 돌린 경우를 알려 줍니다. 모든 플랫폼에서 씁니다. PC는 사용자가 시계를 쉽게 바꿀 수 있으므로 아래 주의를 확인하세요.
 
 ```csharp
 using System;

@@ -2,7 +2,7 @@
 
 # 저장 (SaveStore)
 
-`namespace UniCore.Save`. 저장 파일이 깨지면 백업으로 살리고, 데이터 버전을 올립니다.
+`namespace UniCore.Save`. 저장 파일이 깨지면 백업으로 살리고, 데이터 버전을 올립니다. 모든 플랫폼에서 쓰며, 실행해 확인한 곳은 [README](../README.md#확인한-환경)에 있습니다.
 
 ```csharp
 using System;
@@ -82,6 +82,14 @@ flowchart TD
 ```
 
 `TooNew`가 아니면, 읽어 본 파일 가운데 깨진 것은 `.corrupt-1` 같은 이름으로 옮겨 둡니다.
+
+## WebGL
+
+WebGL에서는 실행해 확인하지 않았습니다. Unity 문서에 따르면 `Application.persistentDataPath`는 브라우저의 IndexedDB에 연결되지만, 파일 쓰기가 다음 방문까지 남으려면 웹 템플릿의 설정에서 `autoSyncPersistentDataPath`를 `true`로 둬야 합니다. 그러지 않으면 `JS_FileSystem_Sync()`를 직접 불러 동기화해야 합니다. UniCore는 이 함수를 부르지 않습니다.
+
+```js
+config.autoSyncPersistentDataPath = true;
+```
 
 ## 함께 보기
 

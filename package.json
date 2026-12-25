@@ -2,7 +2,7 @@
   "name": "com.madongchan.unicore",
   "version": "0.2.0",
   "displayName": "UniCore",
-  "description": "저장, 보상형 광고, 시간, 화면 맞춤, 동작 재생, 오브젝트 풀, 팝업, 소리를 담은 모바일 게임용 Unity 패키지",
+  "description": "저장, 보상형 광고, 시간, 화면 맞춤, 동작 재생, 오브젝트 풀, 팝업, 소리를 담은 Unity 게임용 패키지",
   "unity": "6000.3",
   "dependencies": {
     "com.unity.modules.audio": "1.0.0",

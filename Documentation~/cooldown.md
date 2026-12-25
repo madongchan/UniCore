@@ -2,7 +2,7 @@
 
 # 재사용 대기 시간 (Cooldown)
 
-`namespace UniCore.Timing`. 남은 시간과 진행률을 계산합니다.
+`namespace UniCore.Timing`. 남은 시간과 진행률을 계산합니다. 모든 플랫폼에서 씁니다.
 
 `Cooldown`은 지금 시각(초)을 밖에서 받습니다. 한 객체에는 늘 같은 시계를 넣습니다.
 

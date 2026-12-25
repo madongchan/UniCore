@@ -2,7 +2,7 @@ using System;
 
 namespace UniCore.Ads
 {
-    /// <summary>게임이 광고 SDK를 몰라도 되게 하는 보상형 광고.</summary>
+    /// <summary>모바일에서 씁니다. 게임이 광고 SDK를 몰라도 되게 하는 보상형 광고.</summary>
     public interface IRewardedAd
     {
         bool IsReady { get; }

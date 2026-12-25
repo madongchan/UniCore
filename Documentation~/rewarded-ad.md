@@ -2,7 +2,7 @@
 
 # 보상형 광고 (RewardedAdSettlement)
 
-`namespace UniCore.Ads`. 광고 한 번에 결과는 딱 한 번만 정해집니다.
+`namespace UniCore.Ads`. 광고 한 번에 결과는 딱 한 번만 정해집니다. 모바일에서 씁니다.
 
 게임 코드는 `IRewardedAd`만 알면 됩니다. 광고 SDK가 없을 때는 `FakeRewardedAd`로 시험합니다.
 

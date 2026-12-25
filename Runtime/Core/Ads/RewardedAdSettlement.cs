@@ -4,6 +4,7 @@ namespace UniCore.Ads
 {
     /// <summary>
     /// 광고 한 번 보여 줄 때의 결과를 딱 한 번 확정합니다. 보여 줄 때마다 새로 만드세요.
+    /// 모바일에서 씁니다.
     /// 한 스레드(Unity 메인 스레드)에서만 사용하세요.
     /// </summary>
     public sealed class RewardedAdSettlement

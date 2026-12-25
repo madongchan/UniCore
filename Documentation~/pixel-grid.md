@@ -2,7 +2,7 @@
 
 # 도트 화면 크기 (PixelGrid)
 
-`namespace UniCore.Layout`. 화면에 맞는 정수 배율을 고릅니다.
+`namespace UniCore.Layout`. 화면에 맞는 정수 배율을 고릅니다. 모든 플랫폼에서 씁니다.
 
 ```csharp
 using UniCore.Layout;

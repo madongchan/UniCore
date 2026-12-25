@@ -4,6 +4,7 @@ namespace UniCore.Layout
 {
     /// <summary>
     /// RectTransform의 앵커를 화면의 안전 영역에 맞춥니다. 오프셋은 건드리지 않으므로 0으로 두세요.
+    /// 모바일에서 씁니다. 안전 영역이 화면 전체인 환경에서는 화면 전체에 맞춥니다.
     /// </summary>
     [AddComponentMenu("UniCore/Layout/SafeArea")]
     [RequireComponent(typeof(RectTransform))]

@@ -2,7 +2,7 @@ using System;
 
 namespace UniCore.Ads
 {
-    /// <summary>광고 SDK 없이 시험할 때 쓰는 가짜 광고. 정해 둔 결과를 바로 돌려줍니다.</summary>
+    /// <summary>모바일에서 씁니다. 광고 SDK 없이 시험할 때 쓰는 가짜 광고. 정해 둔 결과를 바로 돌려줍니다.</summary>
     public sealed class FakeRewardedAd : IRewardedAd
     {
         private readonly AdOutcome _outcome;
