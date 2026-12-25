@@ -8,8 +8,10 @@ namespace UniCore.Save
     /// 데이터 하나를 파일 하나에 안전하게 저장합니다. 백업, 검사, 버전 올리기를 함께 처리합니다.
     /// 한 스레드(Unity 메인 스레드)에서만 사용하세요. 같은 파일에 저장소를 두 개 만들지 마세요.
     /// </summary>
-    public sealed class SaveStore<T> : ISaveStore, ISaveErrorSource where T : class
+    public sealed class SaveStore<T> : ISaveStore where T : class
     {
+        private const double LongestRetrySeconds = 60;
+
         private readonly SaveFiles _files;
         private readonly SaveCodec<T> _codec;
         private readonly Func<T> _createDefault;
@@ -20,6 +22,8 @@ namespace UniCore.Save
         private bool _loading;
         private bool _reentered;
         private bool _writing;
+        private bool _notifying;
+        private int _failures;
         private bool _hasDeadline;
         private double _deadline;
 
@@ -73,6 +77,18 @@ namespace UniCore.Save
         public Exception LastError { get; private set; }
 
         /// <summary>
+        /// 파일에 쓴 뒤 부릅니다. 클라우드 올리기 같은 일을 여기에 답니다.
+        /// 구독자가 예외를 던져도 나머지를 모두 부른 다음 Tick이나 Flush를 부른 쪽에 던집니다.
+        /// </summary>
+        public event Action Saved;
+
+        /// <summary>
+        /// 쓰기에 실패할 때마다 원인과 함께 부릅니다. 다시 시도하므로 여러 번 올 수 있습니다.
+        /// 예외 처리는 Saved와 같습니다.
+        /// </summary>
+        public event Action<Exception> SaveFailed;
+
+        /// <summary>
         /// 마지막 Load에서 본 파일이나 백업을 쓰지 못한 원인. 둘 다 그러면 본 파일 쪽입니다. 그런 파일이 없었으면 null입니다.
         /// RecoveredFromBackup, Lost, Unreadable일 때 기록으로 남기세요. Deserialize, Migrations, IsValid에서 난 예외도 여기에 담깁니다.
         /// </summary>
@@ -118,6 +134,7 @@ namespace UniCore.Save
             LastError = ReadOnlyReason(status);
             _readOnly = LastError != null;
             _hasDeadline = false;
+            _failures = 0;
             _loaded = true;
             return status;
         }
@@ -130,7 +147,10 @@ namespace UniCore.Save
             IsDirty = true;
         }
 
-        /// <summary>변경을 처음 본 Tick에서 DelaySeconds가 지나면 씁니다.</summary>
+        /// <summary>
+        /// 변경을 처음 본 Tick에서 DelaySeconds가 지나면 씁니다.
+        /// 쓰기가 실패하면 1초(DelaySeconds가 더 길면 그 시간) 뒤에 다시 쓰고, 실패가 이어지면 간격을 두 배씩 60초까지 늘립니다.
+        /// </summary>
         public void Tick(double now)
         {
             if (!_loaded || _readOnly || _writing || !IsDirty)
@@ -141,20 +161,27 @@ namespace UniCore.Save
             if (!_hasDeadline)
             {
                 _hasDeadline = true;
-                _deadline = now + _delaySeconds;
+                _deadline = now + (_failures == 0 ? _delaySeconds : RetryDelay());
             }
 
-            if (now >= _deadline && !Write())
+            if (now < _deadline)
             {
-                // 지연이 0이어도 실패한 쓰기를 매 프레임 되풀이하지 않게 합니다.
-                _hasDeadline = true;
-                _deadline = now + (_delaySeconds > 0 ? _delaySeconds : 1);
+                return;
             }
+
+            bool written = Write();
+            if (!written)
+            {
+                _hasDeadline = true;
+                _deadline = now + RetryDelay();
+            }
+
+            Report(written);
         }
 
         /// <summary>
         /// 변경이 있으면 바로 씁니다. 저장 안 된 것이 없으면 true입니다.
-        /// 쓰는 도중에 다시 부르면 쓰지 않고 false입니다.
+        /// 쓰는 도중이나 Saved, SaveFailed 안에서 부르면 쓰지 않습니다.
         /// </summary>
         public bool Flush()
         {
@@ -165,8 +192,46 @@ namespace UniCore.Save
                 return false;
             }
 
+            // 실패 알림 안에서 다시 쓰면 끝없이 되풀이됩니다.
+            if (!IsDirty || _notifying)
+            {
+                return !IsDirty;
+            }
+
+            bool written = Write();
+            Report(written);
+
             // 쓰는 도중에 MarkDirty가 불렸다면 아직 남은 것이 있습니다.
-            return !IsDirty || (Write() && !IsDirty);
+            return written && !IsDirty;
+        }
+
+        // 1, 2, 4초로 늘려 디스크가 가득 찬 동안 매초 직렬화와 fsync를 되풀이하지 않습니다.
+        private double RetryDelay()
+        {
+            double first = Math.Max(_delaySeconds, 1);
+            return Math.Min(first * Math.Pow(2, _failures - 1), Math.Max(first, LongestRetrySeconds));
+        }
+
+        // 저장소의 상태를 다 바꾼 뒤에 알립니다.
+        private void Report(bool written)
+        {
+            _notifying = true;
+            try
+            {
+                if (written)
+                {
+                    ListenerCalls.Invoke(Saved, listener => listener());
+                }
+                else
+                {
+                    Exception error = LastError;
+                    ListenerCalls.Invoke(SaveFailed, listener => listener(error));
+                }
+            }
+            finally
+            {
+                _notifying = false;
+            }
         }
 
         private void ThrowIfLoading()
@@ -215,6 +280,7 @@ namespace UniCore.Save
             {
                 IsDirty = true;
                 LastError = exception;
+                _failures++;
                 return false;
             }
             finally
@@ -223,6 +289,7 @@ namespace UniCore.Save
             }
 
             LastError = null;
+            _failures = 0;
             return true;
         }
 

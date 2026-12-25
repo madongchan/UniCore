@@ -92,12 +92,7 @@ namespace UniCore.Save
         // 저장소는 쓰기 실패를 예외로 던지지 않으므로 여기서 읽어 알립니다. 다시 시도할 때마다 남기지는 않습니다.
         private void LogWriteFailure(int index)
         {
-            if (!(_stores[index] is ISaveErrorSource source))
-            {
-                return;
-            }
-
-            Exception error = source.LastError;
+            Exception error = _stores[index].LastError;
             if (error != null && !_failureLogged[index])
             {
                 Debug.LogException(error, this);

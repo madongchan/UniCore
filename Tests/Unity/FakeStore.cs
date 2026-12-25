@@ -12,6 +12,8 @@ namespace UniCore.Unity.Tests
 
         public bool IsDirty => false;
 
+        public Exception LastError { get; set; }
+
         public void Tick(double now)
         {
             Ticks++;
