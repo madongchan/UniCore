@@ -8,7 +8,7 @@ namespace UniCore.Sprites
     /// SpriteClipSet의 동작을 SpriteRenderer에 재생합니다.
     /// PrefabPool로 다시 꺼내거나 끝난 시작 동작을 다시 켜면 시작 동작을 처음부터 재생합니다.
     /// </summary>
-    [AddComponentMenu("UniCore/Sprites/SpriteClipPlayer")]
+    [AddComponentMenu("UniCore/Sprites/Sprite Clip Player")]
     [RequireComponent(typeof(SpriteRenderer))]
     public sealed class SpriteClipPlayer : MonoBehaviour, IPoolable
     {

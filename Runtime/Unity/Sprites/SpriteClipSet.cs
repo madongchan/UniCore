@@ -7,7 +7,7 @@ namespace UniCore.Sprites
     /// <summary>
     /// 이름으로 찾는 SpriteClip 묶음입니다.
     /// </summary>
-    [CreateAssetMenu(menuName = "UniCore/SpriteClipSet")]
+    [CreateAssetMenu(menuName = "UniCore/Sprites/Sprite Clip Set")]
     public sealed class SpriteClipSet : ScriptableObject
     {
         [Tooltip("동작 목록. 이름이 같으면 앞의 것을 씁니다.")]

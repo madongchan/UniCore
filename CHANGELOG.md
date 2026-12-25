@@ -15,6 +15,7 @@
 - 시간: 시간이 지나면 차는 값 `RefillTimer`, 저장한 ticks를 받는 `OfflineTimer.Measure`
 - 규칙: 알림 점 `RedDotTree`, 남은 시간 글자 `DurationText`, 큰 수 줄여 쓰기 `AmountText`, 가중치 뽑기 `WeightedPicker`, 받침에 맞는 조사 `KoreanParticle`
 - 팝업: First Selected(게임패드와 키보드의 선택), 닫기 애니메이션 `PlayCloseAsync`와 `IsClosing`, 확인 결과 `Confirm`, `OpenForResultAsync`
+- 팝업: First Selected가 있는 팝업이 맨 위에 있으면 게임패드와 키보드의 선택이 밖으로 나가지 않음
 - 화면: 입력 막기 `InputBlocker`, 화면을 덮고 씬을 부르는 `ScreenTransition`
 - 광고: SDK를 붙일 때 상속하는 `RewardedAdBehaviour`
 - 오브젝트 풀: `Get(position, rotation)`, `Prewarm`
@@ -25,6 +26,8 @@
 
 ### 바뀜
 
+- First Selected가 있는 팝업이 열린 동안 코드로 선택을 팝업 밖에 옮기면 안으로 되돌립니다.
+- 메뉴 이름을 맞췄습니다: `Safe Area`, `Sprite Clip Player`, `Create > UniCore > Sound > Sound Settings`, `Create > UniCore > Sprites > Sprite Clip Set`. `SaveRunner`는 `UniCore > Save > Save Runner`에 있습니다. 씬과 에셋은 그대로입니다.
 - `PressButton`이 키보드와 게임패드의 Submit에도 작아졌다가 돌아옵니다.
 - `SaveRunner`가 쓰기 실패를 Console에 예외로 남깁니다(성공할 때까지 한 번). 실패를 일부러 만드는 게임 시험은 이 로그를 받습니다.
 - 실패한 쓰기는 1, 2, 4초로 간격을 늘려 최대 60초마다 다시 시도합니다.

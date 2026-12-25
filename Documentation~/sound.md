@@ -4,7 +4,7 @@
 
 `namespace UniCore.Sound`. 배경음 바꾸기, 효과음, 음량을 다룹니다. 모든 플랫폼에서 씁니다. WebGL에서는 실행해 확인하지 않았습니다.
 
-`Create > UniCore > Sound Settings`로 에셋을 만들고 이름, 클립, 음량, 동시 재생 수(0이면 제한 없음)를 적은 뒤 `SoundPlayer`에 넣습니다. 없는 이름을 부르면 있는 이름들을 알려 주는 예외가 납니다.
+`Create > UniCore > Sound > Sound Settings`로 에셋을 만들고 이름, 클립, 음량, 동시 재생 수(0이면 제한 없음)를 적은 뒤 `SoundPlayer`에 넣습니다. 없는 이름을 부르면 있는 이름들을 알려 주는 예외가 납니다.
 
 ```csharp
 using UniCore.Sound;

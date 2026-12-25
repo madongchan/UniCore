@@ -4,8 +4,8 @@
 
 `namespace UniCore.Sprites`. 프레임 그림을 차례로 재생합니다. 모든 플랫폼에서 씁니다.
 
-1. **Create > UniCore > SpriteClipSet**을 만들고 동작마다 이름, 프레임, 초당 프레임 수, 반복 여부를 넣습니다. 새로 추가한 빈 동작의 초당 프레임 수는 12입니다.
-2. SpriteRenderer가 있는 오브젝트에 **UniCore > Sprites > SpriteClipPlayer**를 붙이고 SpriteClipSet을 연결합니다. 시작 동작 이름과 `timeScale`을 무시할지(Is Unscaled)도 여기서 정합니다.
+1. **Create > UniCore > Sprites > Sprite Clip Set**을 만들고 동작마다 이름, 프레임, 초당 프레임 수, 반복 여부를 넣습니다. 새로 추가한 빈 동작의 초당 프레임 수는 12입니다.
+2. SpriteRenderer가 있는 오브젝트에 **UniCore > Sprites > Sprite Clip Player**를 붙이고 SpriteClipSet을 연결합니다. 시작 동작 이름과 `timeScale`을 무시할지(Is Unscaled)도 여기서 정합니다.
 
 ```csharp
 using UniCore.Sprites;

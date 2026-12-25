@@ -9,6 +9,7 @@ namespace UniCore.Save
     /// 저장소의 LastError가 생기면 Console에 예외를 남깁니다. 없어질 때까지 한 번만 남깁니다.
     /// WebGL에서는 웹 템플릿의 autoSyncPersistentDataPath를 켜야 다음 방문까지 남습니다.
     /// </summary>
+    [AddComponentMenu("UniCore/Save/Save Runner")]
     public sealed class SaveRunner : MonoBehaviour
     {
         private readonly List<Entry> _entries = new List<Entry>();

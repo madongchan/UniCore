@@ -24,7 +24,7 @@ namespace UniCore.Sound
             public float Speed;
         }
 
-        [Tooltip("재생할 소리 목록. Create > UniCore > Sound Settings로 만듭니다.")]
+        [Tooltip("재생할 소리 목록. Create > UniCore > Sound > Sound Settings로 만듭니다.")]
         [SerializeField] private SoundSettings _settings;
         [Tooltip("효과음을 동시에 낼 수 있는 수. 처음 소리를 낼 때 만들고 그 뒤에는 바뀌지 않습니다.")]
         [SerializeField, Min(1)] private int _effectVoiceCount = 8;

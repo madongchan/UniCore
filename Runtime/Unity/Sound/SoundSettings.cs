@@ -5,7 +5,7 @@ using UnityEngine;
 namespace UniCore.Sound
 {
     /// <summary>게임에서 쓰는 소리 목록.</summary>
-    [CreateAssetMenu(menuName = "UniCore/Sound Settings")]
+    [CreateAssetMenu(menuName = "UniCore/Sound/Sound Settings")]
     public sealed class SoundSettings : ScriptableObject
     {
         [Tooltip("이름으로 재생할 소리들.")]
