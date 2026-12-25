@@ -7,7 +7,7 @@
 - .NET: `dotnet test Dotnet~` (.NET 11 SDK 필요)
 - Unity: `Dev~` 폴더를 Unity 6000.3.19f1로 열고 Test Runner에서 EditMode 시험을 돌립니다.
 
-`Dev~` 폴더 안에서는 PlayMode 시험이 시작되지 않고 Editor가 끝나지 않습니다. 이름에 `~`가 없는 폴더에 빈 프로젝트를 만들어 돌립니다.
+`Dev~` 폴더 안에서는 PlayMode 시험이 시작되지 않고 Editor가 끝나지 않을 때가 있습니다. 그러면 이름에 `~`가 없는 폴더에 빈 프로젝트를 만들어 돌립니다.
 
 1. 새 폴더에 `Assets`, `Packages`, `ProjectSettings`를 만듭니다.
 2. `Dev~/ProjectSettings/ProjectVersion.txt`를 `ProjectSettings`에 복사합니다.
