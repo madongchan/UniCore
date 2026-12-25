@@ -145,5 +145,27 @@ namespace UniCore.Pooling
 
             Assert.That(cycle, Is.Not.AllocatingGCMemory());
         }
+
+        [Test]
+        public void ReturnThenThrowInsideOnTaken_ReturnsAndNextGetWorks()
+        {
+            PoolableProbe item = _pool.Get();
+            _pool.Return(item);
+            item.WhenTaken = () =>
+            {
+                _pool.Return(item);
+                throw new ApplicationException("boom");
+            };
+
+            Assert.Throws<ApplicationException>(() => _pool.Get());
+
+            Assert.AreEqual(0, _pool.ActiveCount);
+            Assert.AreEqual(1, _pool.InactiveCount);
+            Assert.IsFalse(item.gameObject.activeSelf);
+            item.WhenTaken = null;
+            int taken = item.Taken;
+            Assert.AreSame(item, _pool.Get());
+            Assert.AreEqual(taken + 1, item.Taken);
+        }
     }
 }

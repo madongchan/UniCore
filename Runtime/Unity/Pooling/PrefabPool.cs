@@ -136,11 +136,20 @@ namespace UniCore.Pooling
                     }
                 }
             }
-            finally
+            catch
             {
+                // 돌려준 뒤에 예외가 나도 돌려준 것은 지킵니다. 표시가 남으면 다음 Get이 어긋납니다.
                 item.IsTaking = false;
+                if (item.IsReturnRequested)
+                {
+                    item.IsReturnRequested = false;
+                    Return(item.Instance);
+                }
+
+                throw;
             }
 
+            item.IsTaking = false;
             if (item.IsReturnRequested)
             {
                 item.IsReturnRequested = false;

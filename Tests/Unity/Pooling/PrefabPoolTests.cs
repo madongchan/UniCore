@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace UniCore.Pooling
 {
@@ -78,8 +80,8 @@ namespace UniCore.Pooling
             Assert.Throws<ArgumentNullException>(() => pool.Return(null));
         }
 
-        [Test]
-        public void Return_OverMaxInactive_Destroys()
+        [UnityTest]
+        public IEnumerator Return_OverMaxInactive_Destroys()
         {
             var pool = new PrefabPool<Transform>(_prefab, _parent, 0, 1);
             Transform a = pool.Get();
@@ -87,6 +89,8 @@ namespace UniCore.Pooling
 
             pool.Return(a);
             pool.Return(b);
+            // 플레이 중의 Destroy는 프레임 끝에 일어납니다.
+            yield return null;
 
             Assert.AreEqual(1, pool.InactiveCount);
             Assert.IsTrue(b == null);
@@ -131,13 +135,14 @@ namespace UniCore.Pooling
             pool.Dispose();
         }
 
-        [Test]
-        public void Clear_DestroysInactiveOnly()
+        [UnityTest]
+        public IEnumerator Clear_DestroysInactiveOnly()
         {
             var pool = new PrefabPool<Transform>(_prefab, _parent, 2);
             Transform active = pool.Get();
 
             pool.Clear();
+            yield return null;
 
             Assert.AreEqual(0, pool.InactiveCount);
             Assert.AreEqual(1, pool.ActiveCount);
@@ -145,14 +150,15 @@ namespace UniCore.Pooling
             Assert.IsTrue(active != null);
         }
 
-        [Test]
-        public void Dispose_DestroysAll_LaterGetThrows()
+        [UnityTest]
+        public IEnumerator Dispose_DestroysAll_LaterGetThrows()
         {
             var pool = new PrefabPool<Transform>(_prefab, _parent, 2);
             Transform active = pool.Get();
 
             pool.Dispose();
             pool.Dispose();
+            yield return null;
 
             Assert.AreEqual(0, _parent.childCount);
             Assert.AreEqual(0, pool.ActiveCount);
