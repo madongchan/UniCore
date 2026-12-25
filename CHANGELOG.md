@@ -1,5 +1,11 @@
 # 변경 기록
 
+## 0.3.1
+
+### 고침
+
+- 개발 빌드와 콘솔에 `Script error (ScreenTransition): Start() can not take parameters.` 에러가 뜨던 문제. 내부 메서드 이름 `Start`를 Unity가 자기 메시지로 읽었습니다. 이름을 `BeginRunAsync`로 바꿨습니다. 동작과 공개 API는 그대로입니다.
+
 ## 0.3.0
 
 ### 0.2.0에서 올라올 때

@@ -4,7 +4,7 @@
 
 A Unity library for the code you keep rewriting in every game: build it properly once, then reuse it. (Docs are in Korean.)
 
-![Unity 6000.3 이상](https://img.shields.io/badge/Unity-6000.3%2B-222222?logo=unity) ![버전 0.3.0](https://img.shields.io/badge/version-0.3.0-2f6fde) [![MIT 라이선스](https://img.shields.io/badge/license-MIT-2e8b57)](LICENSE.md)
+![Unity 6000.3 이상](https://img.shields.io/badge/Unity-6000.3%2B-222222?logo=unity) ![버전 0.3.1](https://img.shields.io/badge/version-0.3.1-2f6fde) [![MIT 라이선스](https://img.shields.io/badge/license-MIT-2e8b57)](LICENSE.md)
 
 ![PressButton을 두 번 눌러 한 번만 실행되고, PopupStack이 팝업 두 개를 열었다가 하나씩 닫고, SpriteClipPlayer가 도트 고양이를 걷고 뛰게 하는 움직이는 그림](Documentation~/images/demo.gif)
 
@@ -73,7 +73,7 @@ PC에서만 쓰는 기능은 아직 없고, 나중에 더합니다.
 Unity 6000.3 이상이 필요합니다. Package Manager에서 **Add package from git URL**을 고르고 아래 주소를 넣습니다.
 
 ```
-https://github.com/madongchan/UniCore.git#v0.3.0
+https://github.com/madongchan/UniCore.git#v0.3.1
 ```
 
 asmdef를 쓰는 게임은 `UniCore`와 `UniCore.Unity`를 참조에 더합니다.
@@ -81,10 +81,10 @@ asmdef를 쓰는 게임은 `UniCore`와 `UniCore.Unity`를 참조에 더합니�
 `Packages/manifest.json`에 직접 적어도 됩니다.
 
 ```json
-"com.madongchan.unicore": "https://github.com/madongchan/UniCore.git#v0.3.0"
+"com.madongchan.unicore": "https://github.com/madongchan/UniCore.git#v0.3.1"
 ```
 
-버전은 git 태그(`v0.3.0`)로 구분합니다. 새 버전을 쓰려면 주소 끝 태그를 바꿉니다. 태그를 바꾸기 전에는 게임에 변화가 없습니다.
+버전은 git 태그(`v0.3.1`)로 구분합니다. 새 버전을 쓰려면 주소 끝 태그를 바꿉니다. 태그를 바꾸기 전에는 게임에 변화가 없습니다.
 
 ## 샘플
 

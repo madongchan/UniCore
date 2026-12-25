@@ -39,7 +39,7 @@ namespace UniCore.Transition
             }
 
             CheckFade(fadeSeconds);
-            return IsRunning ? Refused() : Start(work, fadeSeconds);
+            return IsRunning ? Refused() : BeginRunAsync(work, fadeSeconds);
         }
 
         /// <summary>덮은 채 씬을 바꿔 부릅니다. 빌드 목록에 없는 씬이면 덮지 않고 에러를 남긴 뒤 false.</summary>
@@ -67,7 +67,7 @@ namespace UniCore.Transition
                 return Refused();
             }
 
-            return Start(() => LoadAsync(sceneName), fadeSeconds);
+            return BeginRunAsync(() => LoadAsync(sceneName), fadeSeconds);
         }
 
         private static void CheckFade(float fadeSeconds)
@@ -90,7 +90,7 @@ namespace UniCore.Transition
             await SceneManager.LoadSceneAsync(sceneName);
         }
 
-        private Awaitable<bool> Start(Func<Awaitable> work, float fadeSeconds)
+        private Awaitable<bool> BeginRunAsync(Func<Awaitable> work, float fadeSeconds)
         {
             // 막을 수 없으면 여기서 바로 던집니다.
             IDisposable block = GetComponent<InputBlocker>().Block(nameof(ScreenTransition));

@@ -1,6 +1,6 @@
 {
   "name": "com.madongchan.unicore",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "displayName": "UniCore",
   "description": "저장, 시간과 차는 값, 팝업과 입력 막기, 화면 덮기, 알림 점, 글자 만들기와 뽑기, 화면 맞춤, 동작 재생, 오브젝트 풀, 소리, 보상형 광고를 담은 Unity 게임용 패키지",
   "author": {
@@ -8,9 +8,9 @@
     "url": "https://github.com/madongchan"
   },
   "unity": "6000.3",
-  "documentationUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/README.md",
-  "changelogUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/CHANGELOG.md",
-  "licensesUrl": "https://github.com/madongchan/UniCore/blob/v0.3.0/LICENSE.md",
+  "documentationUrl": "https://github.com/madongchan/UniCore/blob/v0.3.1/README.md",
+  "changelogUrl": "https://github.com/madongchan/UniCore/blob/v0.3.1/CHANGELOG.md",
+  "licensesUrl": "https://github.com/madongchan/UniCore/blob/v0.3.1/LICENSE.md",
   "dependencies": {
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",
