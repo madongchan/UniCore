@@ -80,6 +80,57 @@ namespace UniCore.Unity.Tests
         }
 
         [Test]
+        public void FailingWrite_LoggedOnceUntilItRecovers()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "unicore-" + Guid.NewGuid().ToString("N"));
+            bool valid = false;
+            var store = new SaveStore<Box>(new SaveOptions<Box>
+            {
+                Folder = folder,
+                FileName = "game.sav",
+                Version = 1,
+                Serializer = new JsonUtilitySerializer<Box>(),
+                CreateDefault = () => new Box(),
+                IsValid = _ => valid,
+                DelaySeconds = 0
+            });
+            try
+            {
+                store.Load();
+                _runner.Add(store);
+                store.MarkDirty();
+                LogAssert.Expect(LogType.Exception, new Regex("IsValid"));
+                _runner.Update();
+                _runner.OnApplicationPause(true);
+                _runner.Update();
+                LogAssert.NoUnexpectedReceived();
+
+                valid = true;
+                _runner.OnApplicationPause(true);
+                _runner.Update();
+
+                valid = false;
+                store.MarkDirty();
+                LogAssert.Expect(LogType.Exception, new Regex("IsValid"));
+                _runner.OnApplicationPause(true);
+                valid = true;
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder))
+                {
+                    System.IO.Directory.Delete(folder, true);
+                }
+            }
+        }
+
+        [Serializable]
+        private class Box
+        {
+            public int Value;
+        }
+
+        [Test]
         public void Update_DoesNotAllocate()
         {
             _runner.Update();

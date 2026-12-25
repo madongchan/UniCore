@@ -9,7 +9,7 @@ namespace UniCore.Save
     /// 데이터 하나를 파일 하나에 안전하게 저장합니다. 백업, 검사, 버전 올리기를 함께 처리합니다.
     /// 한 스레드(Unity 메인 스레드)에서만 사용하세요. 같은 파일에 저장소를 두 개 만들지 마세요.
     /// </summary>
-    public sealed class SaveStore<T> : ISaveStore where T : class
+    public sealed class SaveStore<T> : ISaveStore, ISaveErrorSource where T : class
     {
         private const int CorruptFilesKept = 3;
 
@@ -93,12 +93,19 @@ namespace UniCore.Save
         /// <summary>Load 전에는 null입니다.</summary>
         public T Data { get; private set; }
 
+        /// <summary>아직 파일에 쓰지 않은 변경이 있는지 알려 줍니다.</summary>
         public bool IsDirty { get; private set; }
 
         /// <summary>
         /// 마지막 쓰기가 실패한 원인. 쓰기에 성공하면 null이 됩니다. TooNew로 불러왔다면 쓰지 않는 이유가 들어 있습니다.
         /// </summary>
         public Exception LastError { get; private set; }
+
+        /// <summary>
+        /// 마지막 Load에서 본 파일이나 백업을 쓰지 못한 원인. 둘 다 그러면 본 파일 쪽입니다. 그런 파일이 없었으면 null입니다.
+        /// RecoveredFromBackup이나 Lost일 때 기록으로 남기세요. Deserialize, Migrations, IsValid에서 난 예외도 여기에 담깁니다.
+        /// </summary>
+        public Exception LoadError { get; private set; }
 
         /// <summary>
         /// 파일을 읽어 Data를 채웁니다. 파일을 읽을 수 없으면 예외를 던지며, 다시 성공할 때까지 아무것도 쓰지 않습니다.
@@ -119,6 +126,7 @@ namespace UniCore.Save
                 throw new IOException("저장 안 된 변경을 쓰지 못해 다시 불러오지 않았습니다.", LastError);
             }
 
+            LoadError = null;
             _loaded = false;
             _loading = true;
             _reentered = false;
@@ -274,7 +282,7 @@ namespace UniCore.Save
             needsWrite = false;
 
             byte[] main = ReadIfExists(_path);
-            SaveFileState mainState = Parse(main, out data, out bool migrated);
+            SaveFileState mainState = Parse(main, out data, out bool migrated, out Exception mainError);
             if (mainState == SaveFileState.Good)
             {
                 needsWrite = migrated;
@@ -289,7 +297,7 @@ namespace UniCore.Save
 
             // 두 파일을 다 읽고 판단한 뒤에야 이름을 바꿉니다.
             byte[] backup = ReadIfExists(_backupPath);
-            SaveFileState backupState = Parse(backup, out data, out _);
+            SaveFileState backupState = Parse(backup, out data, out _, out Exception backupError);
             if (backupState == SaveFileState.TooNew)
             {
                 data = CreateDefaultData();
@@ -311,6 +319,7 @@ namespace UniCore.Save
             }
 
             ThrowIfReentered();
+            LoadError = mainError ?? backupError;
 
             // 더 오래된 백업을 먼저 옮겨야 본 파일이 더 오래 남습니다.
             if (backupState == SaveFileState.Bad)
@@ -348,10 +357,11 @@ namespace UniCore.Save
             }
         }
 
-        private SaveFileState Parse(byte[] file, out T data, out bool migrated)
+        private SaveFileState Parse(byte[] file, out T data, out bool migrated, out Exception error)
         {
             data = null;
             migrated = false;
+            error = null;
             if (file == null)
             {
                 return SaveFileState.Missing;
@@ -360,6 +370,11 @@ namespace UniCore.Save
             SaveFileState decoded = SaveFileFormat.Decode(file, out int version, out string payload);
             if (decoded != SaveFileState.Good)
             {
+                if (decoded == SaveFileState.Bad)
+                {
+                    error = new InvalidDataException("저장 파일의 머리글이나 검사값이 맞지 않습니다.");
+                }
+
                 return decoded;
             }
 
@@ -376,14 +391,20 @@ namespace UniCore.Save
                 }
 
                 data = payload == null ? null : _serializer.Deserialize(payload);
-                if (data == null || (_isValid != null && !_isValid(data)))
+                if (data == null)
+                {
+                    error = new InvalidDataException("저장 내용을 데이터로 바꾸지 못했습니다.");
+                }
+                else if (_isValid != null && !_isValid(data))
                 {
                     data = null;
+                    error = new InvalidDataException("저장 데이터가 IsValid를 통과하지 못했습니다.");
                 }
             }
-            catch (Exception)
+            catch (Exception exception)
             {
                 data = null;
+                error = exception;
             }
 
             // 다시 부른 것은 파일이 깨진 것이 아니라 코드 오류입니다.
