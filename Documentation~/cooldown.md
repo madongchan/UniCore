@@ -1,0 +1,33 @@
+[← UniCore](../README.md)
+
+# 재사용 대기 시간 (Cooldown)
+
+`namespace UniCore.Timing`. 남은 시간과 진행률을 계산합니다.
+
+`Cooldown`은 지금 시각(초)을 밖에서 받습니다. 한 객체에는 늘 같은 시계를 넣습니다.
+
+```csharp
+using UniCore.Timing;
+using UnityEngine;
+
+public class Attack : MonoBehaviour
+{
+    private readonly Cooldown _cooldown = new Cooldown(1.5);
+
+    public void Press()
+    {
+        if (_cooldown.TryUse(Time.timeAsDouble))
+        {
+            Debug.Log("공격");
+        }
+    }
+
+    public float ButtonFill => _cooldown.GetProgress(Time.timeAsDouble);
+}
+```
+
+`GetProgress`는 방금 썼으면 0, 쓸 수 있으면 1입니다. `Reset`은 바로 쓸 수 있게 되돌립니다. 시각이 뒤로 가도 남은 시간은 `DurationSeconds`를 넘지 않습니다. 다만 시각이 다시 따라올 때까지 그대로 기다리게 되므로, 뒤로 가지 않는 시계를 넣습니다.
+
+## 함께 보기
+
+[꺼 둔 시간](offline-timer.md)

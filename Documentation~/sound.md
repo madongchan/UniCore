@@ -1,0 +1,37 @@
+[← UniCore](../README.md)
+
+# 소리 (SoundPlayer)
+
+`namespace UniCore.Sound`. 배경음 바꾸기, 효과음, 음량을 다룹니다.
+
+`Create > UniCore > Sound Settings`로 에셋을 만들고 이름, 클립, 음량, 동시 재생 수(0이면 제한 없음)를 적은 뒤 `SoundPlayer`에 넣습니다. 목록에 새 항목을 추가하면 음량이 0이 아닌지 확인하세요.
+
+```csharp
+using UniCore.Sound;
+using UnityEngine;
+
+public class Title : MonoBehaviour
+{
+    [SerializeField] private SoundPlayer _sound;
+
+    private void Start()
+    {
+        _sound.MusicVolume = PlayerPrefs.GetFloat("music", 1f);
+        _sound.PlayMusic("title");
+    }
+
+    public void OnTap()
+    {
+        _sound.PlayEffect("tap");
+    }
+}
+```
+
+- 음량은 게임에서 저장합니다. 최종 음량은 항목 음량 × `MusicVolume` 또는 `EffectVolume`입니다.
+- 효과음 자리(기본 8)가 다 차면 가장 오래된 소리를 바꿉니다.
+- `SoundPlayer`가 꺼져 있으면 `PlayEffect`는 아무것도 하지 않습니다. `PlayMusic`, `StopMusic`은 곡 이름만 기억했다가 켜질 때 처음부터 틉니다.
+- 배경음은 겹치며 넘어갑니다. 전환 중에 세 번째 곡을 틀면 둘 중 작게 들리던 곡이 바로 꺼집니다.
+
+## 함께 보기
+
+[누름 버튼](press-button.md)

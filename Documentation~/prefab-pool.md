@@ -1,0 +1,50 @@
+[← UniCore](../README.md)
+
+# 오브젝트 풀 (PrefabPool)
+
+`namespace UniCore.Pooling`.
+
+프리팹을 만들어 두고 다시 씁니다.
+
+```csharp
+using UniCore.Pooling;
+using UnityEngine;
+
+public class Bullet : MonoBehaviour, IPoolable
+{
+    public void OnTaken() { }
+    public void OnReturned() { }
+}
+
+public class Gun : MonoBehaviour
+{
+    [SerializeField] private Bullet _prefab;
+    private PrefabPool<Bullet> _pool;
+
+    private void Awake()
+    {
+        _pool = new PrefabPool<Bullet>(_prefab, transform, prewarmCount: 10);
+    }
+
+    public void Fire()
+    {
+        Bullet bullet = _pool.Get();
+        // 다 쓰면 _pool.Return(bullet);
+    }
+
+    private void OnDestroy()
+    {
+        _pool.Dispose();
+    }
+}
+```
+
+- `IPoolable`은 `Bullet`과 같은 게임 오브젝트에 붙은 컴포넌트만 알림을 받습니다. 자식 오브젝트는 받지 않습니다.
+- 두 번 돌려주거나 다른 곳에서 만든 것을 돌려주면 `InvalidOperationException`이 납니다.
+- 쉬는 오브젝트가 `maxInactiveCount`(기본 100)를 넘으면 없앱니다.
+- `OnEnable`이나 `OnTaken` 안에서 바로 돌려주면 `Get`이 `InvalidOperationException`을 냅니다. 다음 프레임에 돌려주세요.
+- `T` 컴포넌트만 없애면 풀은 그 게임 오브젝트도 없앱니다.
+
+## 함께 보기
+
+[스프라이트 동작](sprite-clip.md) · [팝업](popup.md)

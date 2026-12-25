@@ -1,0 +1,44 @@
+[← UniCore](../README.md)
+
+# 팝업 (PopupStack)
+
+`namespace UniCore.UI`. 순서대로 열고 뒤로 가기로 닫습니다.
+
+씬에 있는 팝업에 `Popup`을 붙이고 `PopupStack`으로 엽니다. 라이브러리는 입력을 읽지 않으므로 뒤로 가기는 게임에서 `HandleBack`을 부릅니다. 아래 예제는 Input System 패키지가 필요합니다.
+
+```csharp
+using UniCore.UI;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+public class Menu : MonoBehaviour
+{
+    [SerializeField] private PopupStack _stack;
+    [SerializeField] private Popup _settings;
+
+    public void OpenSettings()
+    {
+        _stack.Open(_settings);
+    }
+
+    private void Update()
+    {
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !_stack.HandleBack())
+        {
+            Application.Quit();
+        }
+    }
+}
+```
+
+- 팝업을 상속하면 `OnOpened`, `OnClosed`를 재정의할 수 있습니다. `OnDisable`을 재정의하면 `base.OnDisable()`을 꼭 부르세요.
+- 팝업의 게임 오브젝트를 끄거나 없애면 스택에서 빠지고 `Closed`가 옵니다. 부모가 숨겨진 동안 끈 팝업은 다음 `LateUpdate`에 빠집니다.
+- 부모(캔버스)만 숨기거나 `Popup` 컴포넌트만 끄면 열린 채로 남습니다. 맨 위 팝업이 숨겨져 있으면 `HandleBack`은 `false`입니다. 위 예제에서는 이때 앱 종료로 넘어가므로, 패널을 숨기는 게임은 그 경우를 따로 처리하세요.
+- `Close()`는 스택에 없는 팝업이면 게임 오브젝트만 끕니다.
+- `CloseAll`은 부를 때 열려 있던 팝업만 닫습니다. 닫는 중에 다시 연 팝업은 남습니다.
+- `Opened`, `Closed` 처리기 안에서 팝업을 다시 열거나 닫으면 남은 처리기는 지난 알림을 받을 수 있습니다. 지금 상태는 `Count`로 확인하세요.
+- 팝업은 한 번에 한 스택에만 열 수 있습니다.
+
+## 함께 보기
+
+[누름 버튼](press-button.md) · [안전 영역](safe-area.md)
