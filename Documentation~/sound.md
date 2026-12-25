@@ -4,7 +4,7 @@
 
 `namespace UniCore.Sound`. 배경음 바꾸기, 효과음, 음량을 다룹니다. 모든 플랫폼에서 씁니다. WebGL에서는 실행해 확인하지 않았습니다.
 
-`Create > UniCore > Sound Settings`로 에셋을 만들고 이름, 클립, 음량, 동시 재생 수(0이면 제한 없음)를 적은 뒤 `SoundPlayer`에 넣습니다. 목록에 새 항목을 추가하면 음량이 0이 아닌지 확인하세요.
+`Create > UniCore > Sound Settings`로 에셋을 만들고 이름, 클립, 음량, 동시 재생 수(0이면 제한 없음)를 적은 뒤 `SoundPlayer`에 넣습니다. 없는 이름을 부르면 있는 이름들을 알려 주는 예외가 납니다.
 
 ```csharp
 using UniCore.Sound;
@@ -17,7 +17,15 @@ public class Title : MonoBehaviour
     private void Start()
     {
         _sound.MusicVolume = PlayerPrefs.GetFloat("music", 1f);
+        _sound.EffectVolume = PlayerPrefs.GetFloat("effect", 1f);
         _sound.PlayMusic("title");
+    }
+
+    // 설정 화면의 Slider에 연결합니다.
+    public void SetMusicVolume(float volume)
+    {
+        _sound.MusicVolume = volume;
+        PlayerPrefs.SetFloat("music", volume);
     }
 
     public void OnTap()
@@ -29,6 +37,9 @@ public class Title : MonoBehaviour
 
 - 음량은 게임에서 저장합니다. 최종 음량은 항목 음량 × `MusicVolume` 또는 `EffectVolume`입니다.
 - 효과음 자리(기본 8)가 다 차면 가장 오래된 소리를 바꿉니다.
+- 한 프레임에 같은 효과음을 여러 번 부르면 겹쳐서 크게 들립니다. 동시 재생 수를 1로 두면 하나만 남습니다.
+- `AudioListener.pause` 동안에는 효과음도 들리지 않습니다. 그동안 부른 효과음은 pause를 풀 때 들리므로, 일시정지 화면에서 소리가 필요하면 `AudioListener.pause` 대신 `timeScale`로 멈춥니다.
+- `SoundPlayer`는 씬과 함께 없어집니다. 씬이 바뀌어도 배경음을 이으려면 게임에서 `DontDestroyOnLoad`를 쓰고, 씬마다 새로 생기지 않게 합니다.
 - `SoundPlayer`가 꺼져 있으면 `PlayEffect`는 아무것도 하지 않습니다. `PlayMusic`, `StopMusic`은 곡 이름만 기억했다가 켜질 때 처음부터 틉니다.
 - 배경음은 겹치며 넘어갑니다. 전환 중에 세 번째 곡을 틀면 둘 중 작게 들리던 곡이 바로 꺼집니다.
 

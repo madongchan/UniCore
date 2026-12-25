@@ -42,5 +42,30 @@ namespace UniCore.Sound
             StringAssert.Contains("GameSounds", exception.Message);
             Assert.Throws<ArgumentException>(() => _settings.Find(null));
         }
+
+        [Test]
+        public void OnValidate_BlankEntry_GetsFullVolume_OthersKept()
+        {
+            var settings = ScriptableObject.CreateInstance<SoundSettings>();
+            settings.Entries.Add(new SoundEntry { Volume = 0f });
+            settings.Entries.Add(new SoundEntry { Name = "quiet", Volume = 0f });
+
+            settings.OnValidate();
+
+            Assert.AreEqual(1f, settings.Entries[0].Volume);
+            Assert.AreEqual(0f, settings.Entries[1].Volume);
+            UnityEngine.Object.DestroyImmediate(settings);
+        }
+
+        [Test]
+        public void Find_UnknownName_ListsSoundNames()
+        {
+            var settings = ScriptableObject.CreateInstance<SoundSettings>();
+            settings.Entries.Add(new SoundEntry { Name = "tap" });
+            settings.Entries.Add(new SoundEntry { Name = "coin" });
+
+            Assert.That(() => settings.Find("tpa"), Throws.TypeOf<System.Collections.Generic.KeyNotFoundException>().With.Message.Contains("tap, coin"));
+            UnityEngine.Object.DestroyImmediate(settings);
+        }
     }
 }
