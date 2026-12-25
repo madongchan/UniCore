@@ -64,6 +64,26 @@ namespace UniCore.Save
             File.Move(_tempPath, _path);
         }
 
+        /// <summary>이 저장의 파일을 모두 지웁니다. 중간에 실패해도 옛 백업이 되살아나지 않게 본 파일을 마지막에 지웁니다.</summary>
+        public void DeleteAll()
+        {
+            try
+            {
+                for (int number = 1; number <= CorruptFilesKept; number++)
+                {
+                    File.Delete(CorruptPath(number));
+                }
+
+                File.Delete(_tempPath);
+                File.Delete(_backupPath);
+                File.Delete(_path);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // 폴더가 없으면 지울 것도 없습니다.
+            }
+        }
+
         public bool HasSetAside()
         {
             for (int number = 1; number <= CorruptFilesKept; number++)

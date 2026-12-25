@@ -8,7 +8,7 @@ namespace UniCore.Save
     /// 데이터 하나를 파일 하나에 안전하게 저장합니다. 백업, 검사, 버전 올리기를 함께 처리합니다.
     /// 한 스레드(Unity 메인 스레드)에서만 사용하세요. 같은 파일에 저장소를 두 개 만들지 마세요.
     /// </summary>
-    public sealed class SaveStore<T> : ISaveStore where T : class
+    public sealed partial class SaveStore<T> : ISaveStore where T : class
     {
         private const double LongestRetrySeconds = 60;
 
@@ -102,10 +102,7 @@ namespace UniCore.Save
         public SaveLoadStatus Load()
         {
             ThrowIfLoading();
-            if (_writing)
-            {
-                throw new InvalidOperationException("쓰는 도중에는 불러올 수 없습니다.");
-            }
+            ThrowIfWriting();
 
             // 다시 불러오면 Data가 바뀌므로 저장 안 된 변경을 먼저 남깁니다.
             if (_loaded && !_readOnly && IsDirty && !Flush())
@@ -169,7 +166,7 @@ namespace UniCore.Save
                 return;
             }
 
-            bool written = Write();
+            bool written = Write(Data);
             if (!written)
             {
                 _hasDeadline = true;
@@ -177,6 +174,53 @@ namespace UniCore.Save
             }
 
             Report(written);
+        }
+
+        /// <summary>
+        /// Data를 통째로 바꾸고 MarkDirty합니다. 백업은 남습니다. 저장까지 모두 지우려면 Delete를 부르세요.
+        /// </summary>
+        public void Replace(T data)
+        {
+            if (data == null)
+            {
+                throw new ArgumentNullException(nameof(data));
+            }
+
+            ThrowIfLoading();
+            ThrowIfNotLoaded();
+            Data = data;
+            MarkDirty();
+        }
+
+        /// <summary>
+        /// 저장 파일, 백업, 임시 파일, 깨진 파일을 모두 지우고 Data를 기본값으로 바꿉니다("새로 하기").
+        /// TooNew, Unreadable 상태도 풀립니다. 되돌릴 수 없으므로 플레이어의 확인을 받고 부르세요.
+        /// 지우지 못하면 false이고 원인은 LastError에 있습니다. Data는 그대로이며 본 파일은 가장 나중에 지웁니다.
+        /// </summary>
+        public bool Delete()
+        {
+            ThrowIfLoading();
+            ThrowIfNotLoaded();
+            ThrowIfWriting();
+            T fresh = FreshData();
+            try
+            {
+                _files.DeleteAll();
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                LastError = exception;
+                return false;
+            }
+
+            Data = fresh;
+            IsDirty = false;
+            LoadError = null;
+            LastError = null;
+            _readOnly = false;
+            _hasDeadline = false;
+            _failures = 0;
+            return true;
         }
 
         /// <summary>
@@ -198,7 +242,7 @@ namespace UniCore.Save
                 return !IsDirty;
             }
 
-            bool written = Write();
+            bool written = Write(Data);
             Report(written);
 
             // 쓰는 도중에 MarkDirty가 불렸다면 아직 남은 것이 있습니다.
@@ -254,7 +298,7 @@ namespace UniCore.Save
 
         private static void ThrowReentered()
         {
-            throw new InvalidOperationException("Load 도중에는 같은 저장소를 부를 수 없습니다.");
+            throw new InvalidOperationException("불러오거나 가져오는 도중에는 같은 저장소를 부를 수 없습니다.");
         }
 
         private void ThrowIfNotLoaded()
@@ -265,7 +309,31 @@ namespace UniCore.Save
             }
         }
 
-        private bool Write()
+        private void ThrowIfWriting()
+        {
+            if (_writing)
+            {
+                throw new InvalidOperationException("쓰는 도중에는 할 수 없습니다.");
+            }
+        }
+
+        private T FreshData()
+        {
+            _loading = true;
+            _reentered = false;
+            try
+            {
+                T data = CreateDefaultData();
+                ThrowIfReentered();
+                return data;
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
+
+        private bool Write(T data)
         {
             _hasDeadline = false;
             _writing = true;
@@ -274,7 +342,7 @@ namespace UniCore.Save
             IsDirty = false;
             try
             {
-                _files.Write(_codec.Encode(Data));
+                _files.Write(_codec.Encode(data));
             }
             catch (Exception exception)
             {
